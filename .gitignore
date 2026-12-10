@@ -155,3 +155,12 @@ vite.config.ts.timestamp-*
 .nx/cache
 .nx/workspace-data
 .nx/migrate-runs
+
+# Arquivos criados pelo sistema operacional
+Thumbs.db
+.DS_Store
+
+# Cópias do banco de dados (têm dados reais, nunca vão para o GitHub)
+*.dump
+*.backup
+database/backups/
