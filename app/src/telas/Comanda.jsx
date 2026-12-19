@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../api";
+import { PedirTexto } from "../componentes/modal";
 import { reais } from "../formatar";
 import Cabecalho from "../componentes/Cabecalho";
-import { PedirTexto } from "../componentes/Modal";
 
 function agrupar(itens) {
   const grupos = new Map();
