@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { api } from "../api";
 import { reais, paraCentavos } from "../formatar";
 import Cabecalho from "../componentes/Cabecalho";
-import { Confirmar } from "../componentes/ Modal";
+import { Confirmar } from "../componentes/modal";
 
 const FORMAS = [
   ["PIX", "PIX"],

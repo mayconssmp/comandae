@@ -1,28 +1,42 @@
-import { useEffect, useState } from 'react';
-import { api, salvarSessao } from '../api';
+import { useEffect, useState } from "react";
+import { api, salvarSessao } from "../api";
 
-const TECLAS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'apagar', '0', 'entrar'];
+const TECLAS = [
+  "1",
+  "2",
+  "3",
+  "4",
+  "5",
+  "6",
+  "7",
+  "8",
+  "9",
+  "apagar",
+  "0",
+  "entrar",
+];
 
 export default function Login({ loja, aoEntrar, aoTrocarLoja }) {
   const [usuarios, setUsuarios] = useState([]);
   const [escolhido, setEscolhido] = useState(null);
-  const [pin, setPin] = useState('');
-  const [erro, setErro] = useState('');
+  const [pin, setPin] = useState("");
+  const [erro, setErro] = useState("");
   const [enviando, setEnviando] = useState(false);
 
-  useEffect(() => {--
+  useEffect(() => {
     api(`/estabelecimentos/${loja.id}/usuarios`)
       .then(setUsuarios)
-      .catch(() => setErro('sem conexão com a API'));
+      .catch(() => setErro("sem conexão com a API"));
   }, []);
 
   async function entrar() {
     if (!escolhido || pin.length < 4 || enviando) return;
     setEnviando(true);
-    setErro('');
+    setErro("");
+
     try {
-      const sessao = await api('/login', {
-        metodo: 'POST',
+      const sessao = await api("/login", {
+        metodo: "POST",
         corpo: {
           lojaId: loja.id,
           usuario_id: escolhido.id,
@@ -33,23 +47,23 @@ export default function Login({ loja, aoEntrar, aoTrocarLoja }) {
       aoEntrar(sessao);
     } catch (e) {
       setErro(e.message);
-      setPin('');
+      setPin("");
     } finally {
       setEnviando(false);
     }
   }
 
   function tocar(tecla) {
-    setErro('');
-    if (tecla === 'apagar') setPin((p) => p.slice(0, -1));
-    else if (tecla === 'entrar') entrar();
+    setErro("");
+    if (tecla === "apagar") setPin((p) => p.slice(0, -1));
+    else if (tecla === "entrar") entrar();
     else setPin((p) => (p.length < 6 ? p + tecla : p));
   }
 
   function trocar() {
     setEscolhido(null);
-    setPin('');
-    setErro('');
+    setPin("");
+    setErro("");
   }
 
   return (
@@ -86,7 +100,7 @@ export default function Login({ loja, aoEntrar, aoTrocarLoja }) {
                 <span
                   key={i}
                   className={`h-4 w-4 rounded-full border-2 border-marrom ${
-                    i < pin.length ? 'bg-marrom' : ''
+                    i < pin.length ? "bg-marrom" : ""
                   }`}
                 />
               ))}
@@ -98,14 +112,19 @@ export default function Login({ loja, aoEntrar, aoTrocarLoja }) {
                   onClick={() => tocar(t)}
                   disabled={enviando}
                   className={`h-16 rounded-2xl text-2xl font-bold ${
-                    t === 'entrar' ? 'bg-laranja text-marrom' : 'bg-marrom text-creme'
-                  } ${t === 'apagar' || t === 'entrar' ? 'text-base' : ''}`}
+                    t === "entrar"
+                      ? "bg-laranja text-marrom"
+                      : "bg-marrom text-creme"
+                  } ${t === "apagar" || t === "entrar" ? "text-base" : ""}`}
                 >
-                  {t === 'apagar' ? 'Apagar' : t === 'entrar' ? 'Entrar' : t}
+                  {t === "apagar" ? "Apagar" : t === "entrar" ? "Entrar" : t}
                 </button>
               ))}
             </div>
-            <button onClick={trocar} className="mt-2 text-sm font-bold underline">
+            <button
+              onClick={trocar}
+              className="mt-2 text-sm font-bold underline"
+            >
               Trocar usuário
             </button>
           </>
