@@ -1,0 +1,1 @@
+export const ESTABELECIMENTO_ID = 1;

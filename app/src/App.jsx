@@ -1,22 +1,32 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react';
+import Login from './telas/Login';
+import { api, lerSessao, limparSessao } from './api';
 
 export default function App() {
-  const [estado, setEstado] = useState('verificando...')
+  const [sessao, setSessao] = useState(lerSessao);
 
-  useEffect(() => {
-    fetch('/api/saude')
-      .then((r) => r.json())
-      .then((d) => setEstado(d.status))
-      .catch(() => setEstado('sem conexão com a API'))
-  }, [])
+  async function sair() {
+    await api('/logout', { metodo: 'POST' }).catch(() => {});
+    limparSessao();
+    setSessao(null);
+  }
+
+  if (!sessao) return <Login aoEntrar={setSessao} />;
 
   return (
-    <div className="min-h-screen bg-creme p-6 text-marrom">
-      <h1 className="text-3xl font-bold">Comandaê</h1>
-      <p className="mt-2">API: {estado}</p>
-      <button className="mt-6 h-14 w-full rounded-2xl bg-laranja font-bold">
-        Teste
-      </button>
+    <div className="min-h-screen bg-creme text-marrom">
+      <header className="rounded-b-3xl bg-marrom px-6 pb-6 pt-10 text-center text-creme">
+        <h1 className="text-3xl font-bold">Olá, {sessao.usuario.nome}</h1>
+        <p className="text-sm">{sessao.usuario.nivel_acesso}</p>
+      </header>
+      <main className="p-6">
+        <button
+          onClick={sair}
+          className="h-12 w-full rounded-2xl border-2 border-marrom bg-bege font-bold"
+        >
+          Sair
+        </button>
+      </main>
     </div>
-  )
+  );
 }
