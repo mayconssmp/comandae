@@ -1,8 +1,6 @@
-import pg from 'pg';
+import pg from "pg";
 
-const { Pool } = pg;
-
-export const pool = new Pool({
+export const pool = new pg.Pool({
   connectionString: process.env.DATABASE_URL,
-  max: 5,
+  ssl: { rejectUnauthorized: false },
 });

@@ -1,7 +1,10 @@
 {
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
+    "start": "node src/servidor.js",
     "dev": "node --env-file=.env --watch src/servidor.js"
+  },
+  "engines": {
+    "node": ">=20"
   },
   "dependencies": {
     "@fastify/static": "^11.0.0",
