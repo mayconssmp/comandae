@@ -1,6 +1,9 @@
+
 import Fastify from 'fastify';
 import { pool } from './db.js';
 import produtosRotas from './rotas/produtos.js';
+import { autenticar } from './autenticacao.js';
+import autenticacaoRotas from './rotas/autenticacao.js';
 
 export function criarApp() {
   const app = Fastify({ logger: true });
@@ -21,8 +24,10 @@ export function criarApp() {
     await pool.query('select 1');
     return { status: 'ok' };
   });
+    app.decorate('autenticar', autenticar);
 
   app.register(produtosRotas);
+    app.register(autenticacaoRotas);
 
   return app;
 }
