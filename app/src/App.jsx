@@ -21,8 +21,10 @@ export default function App() {
   async function sair() {
     await api("/logout", { metodo: "POST" }).catch(() => {});
     limparSessao();
-    setTela({ nome: "inicio" });
+    limparLoja();
     setSessao(null);
+    setLoja(null);
+    setTela({ nome: "inicio" });
   }
 
   if (!loja) return <TelaLoja aoEscolher={setLoja} />;
