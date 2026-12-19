@@ -1,0 +1,45 @@
+import Cabecalho from "../componentes/Cabecalho";
+import { Botao } from "../componentes/ui";
+
+const ITENS = [
+  ["comandas", "Comandas", "Atender e lançar itens", true],
+  ["caixa", "Caixa", "Abrir, resumo e fechar", true],
+  ["produtos", "Produtos", "Cardápio e preços", false],
+  ["funcionarios", "Funcionários", "Acessos e PINs", false],
+];
+
+export default function Inicio({ usuario, loja, aoIr, aoSair }) {
+  return (
+    <div className="flex min-h-screen flex-col bg-creme text-marrom">
+      <Cabecalho
+        titulo="Comandaê"
+        subtitulo={`${loja.nome} · ${usuario.nome}`}
+      />
+      <main className="grid flex-1 grid-cols-2 content-start gap-3 p-6">
+        {ITENS.map(([id, nome, descricao, principal]) => (
+          <button
+            key={id}
+            onClick={() => aoIr(id)}
+            className={`flex h-32 flex-col justify-end rounded-3xl border p-4 text-left ${
+              principal
+                ? "border-laranja-escuro bg-laranja"
+                : "border-borda bg-bege"
+            }`}
+          >
+            <span className="text-xl font-bold">{nome}</span>
+            <span className="text-sm">{descricao}</span>
+          </button>
+        ))}
+      </main>
+      <footer className="border-t-2 border-bege p-4">
+        <Botao
+          variante="secundario"
+          className="h-12 w-full text-base"
+          onClick={aoSair}
+        >
+          Sair
+        </Botao>
+      </footer>
+    </div>
+  );
+}

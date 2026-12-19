@@ -1,36 +1,61 @@
 import { useState } from "react";
 import Login from "./telas/Login";
+import TelaLoja from "./telas/TelaLoja";
+import Inicio from "./telas/Inicio";
 import Comandas from "./telas/Comandas";
 import Comanda from "./telas/Comanda";
 import FecharConta from "./telas/FecharConta";
 import Caixa from "./telas/Caixa";
+import Produtos from "./telas/Produtos";
+import Funcionarios from "./telas/Funcionarios";
 import { api, lerSessao, limparSessao } from "./api";
+import { lerLoja, limparLoja } from "./loja";
+
+const SO_ADMIN = ["inicio", "caixa", "produtos", "funcionarios", "fechar"];
 
 export default function App() {
+  const [loja, setLoja] = useState(lerLoja);
   const [sessao, setSessao] = useState(lerSessao);
-  const [tela, setTela] = useState({ nome: "comandas" });
+  const [tela, setTela] = useState({ nome: "inicio" });
 
   async function sair() {
     await api("/logout", { metodo: "POST" }).catch(() => {});
     limparSessao();
-    setTela({ nome: "comandas" });
+    setTela({ nome: "inicio" });
     setSessao(null);
   }
 
-  if (!sessao) return <Login aoEntrar={setSessao} />;
+  if (!loja) return <TelaLoja aoEscolher={setLoja} />;
+  if (!sessao) {
+    return (
+      <Login
+        loja={loja}
+        aoEntrar={setSessao}
+        aoTrocarLoja={() => {
+          limparLoja();
+          setLoja(null);
+        }}
+      />
+    );
+  }
+
+  const usuario = sessao.usuario;
+  const admin = usuario.nivel_acesso === "ADMIN";
+  const nome = !admin && SO_ADMIN.includes(tela.nome) ? "comandas" : tela.nome;
+  const casa = () => setTela({ nome: admin ? "inicio" : "comandas" });
   const lista = () => setTela({ nome: "comandas" });
 
-  if (tela.nome === "comanda") {
+  if (nome === "comanda") {
     return (
       <Comanda
         id={tela.id}
-        usuario={sessao.usuario}
+        usuario={usuario}
         aoVoltar={lista}
         aoFechar={() => setTela({ nome: "fechar", id: tela.id })}
       />
     );
   }
-  if (tela.nome === "fechar") {
+  if (nome === "fechar") {
     return (
       <FecharConta
         id={tela.id}
@@ -39,13 +64,26 @@ export default function App() {
       />
     );
   }
-  if (tela.nome === "caixa") return <Caixa aoVoltar={lista} />;
+  if (nome === "caixa") return <Caixa aoVoltar={casa} />;
+  if (nome === "produtos") return <Produtos aoVoltar={casa} />;
+  if (nome === "funcionarios")
+    return <Funcionarios usuario={usuario} aoVoltar={casa} />;
+  if (nome === "inicio") {
+    return (
+      <Inicio
+        usuario={usuario}
+        loja={loja}
+        aoIr={(n) => setTela({ nome: n })}
+        aoSair={sair}
+      />
+    );
+  }
   return (
     <Comandas
-      usuario={sessao.usuario}
-      aoSair={sair}
+      usuario={usuario}
       aoAbrir={(id) => setTela({ nome: "comanda", id })}
-      aoCaixa={() => setTela({ nome: "caixa" })}
+      aoVoltar={admin ? casa : undefined}
+      aoSair={admin ? undefined : sair}
     />
   );
 }

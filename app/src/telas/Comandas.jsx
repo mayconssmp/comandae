@@ -6,7 +6,7 @@ import Cabecalho from "../componentes/Cabecalho";
 const FILTROS = ["Todas", "Mesa", "Nome", "Delivery"];
 const TIPOS = ["MESA", "NOME", "DELIVERY"];
 
-export default function Comandas({ usuario, aoAbrir, aoSair, aoCaixa }) {
+export default function Comandas({ usuario, aoAbrir, aoVoltar, aoSair }) {
   const [lista, setLista] = useState([]);
   const [filtro, setFiltro] = useState("Todas");
   const [novo, setNovo] = useState(false);
@@ -19,6 +19,7 @@ export default function Comandas({ usuario, aoAbrir, aoSair, aoCaixa }) {
       api("/comandas")
         .then(setLista)
         .catch((e) => setErro(e.message));
+
     ler();
     const t = setInterval(ler, 5000);
     return () => clearInterval(t);
@@ -46,7 +47,9 @@ export default function Comandas({ usuario, aoAbrir, aoSair, aoCaixa }) {
       <Cabecalho
         titulo="Comandas abertas"
         subtitulo={`${usuario.nome} · ${usuario.nivel_acesso}`}
+        aoVoltar={aoVoltar}
       />
+
       <main className="flex flex-1 flex-col gap-3 p-6">
         {erro && (
           <p className="rounded-xl border-2 border-red-800 bg-red-100 p-3 text-sm font-semibold text-red-900">
@@ -59,7 +62,9 @@ export default function Comandas({ usuario, aoAbrir, aoSair, aoCaixa }) {
             <button
               key={f}
               onClick={() => setFiltro(f)}
-              className={`h-11 shrink-0 rounded-xl border-2 border-marrom px-4 font-bold ${filtro === f ? "bg-laranja" : "bg-bege"}`}
+              className={`h-11 shrink-0 rounded-xl border-2 border-marrom px-4 font-bold ${
+                filtro === f ? "bg-laranja" : "bg-bege"
+              }`}
             >
               {f}
             </button>
@@ -69,6 +74,7 @@ export default function Comandas({ usuario, aoAbrir, aoSair, aoCaixa }) {
         {visiveis.length === 0 && (
           <p className="py-6 text-center">Nenhuma comanda aberta.</p>
         )}
+
         {visiveis.map((c) => (
           <button
             key={c.id}
@@ -92,18 +98,22 @@ export default function Comandas({ usuario, aoAbrir, aoSair, aoCaixa }) {
                 <button
                   key={t}
                   onClick={() => setTipo(t)}
-                  className={`h-11 flex-1 rounded-xl border-2 border-marrom font-bold ${tipo === t ? "bg-laranja" : "bg-bege"}`}
+                  className={`h-11 flex-1 rounded-xl border-2 border-marrom font-bold ${
+                    tipo === t ? "bg-laranja" : "bg-bege"
+                  }`}
                 >
                   {t === "MESA" ? "Mesa" : t === "NOME" ? "Nome" : "Delivery"}
                 </button>
               ))}
             </div>
+
             <input
               value={identificador}
               onChange={(e) => setIdentificador(e.target.value)}
               placeholder={tipo === "MESA" ? "Ex.: Mesa 03" : "Ex.: Carlos"}
               className="h-12 rounded-xl border-2 border-marrom bg-white px-3 font-semibold"
             />
+
             <button
               onClick={criar}
               disabled={!identificador.trim()}
@@ -122,20 +132,15 @@ export default function Comandas({ usuario, aoAbrir, aoSair, aoCaixa }) {
         >
           {novo ? "Fechar formulário" : "Nova comanda"}
         </button>
-        {usuario.nivel_acesso === "ADMIN" && (
+
+        {aoSair && (
           <button
-            onClick={aoCaixa}
+            onClick={aoSair}
             className="h-11 rounded-2xl border-2 border-marrom bg-bege font-bold"
           >
-            Caixa
+            Sair
           </button>
         )}
-        <button
-          onClick={aoSair}
-          className="h-11 rounded-2xl border-2 border-marrom bg-bege font-bold"
-        >
-          Sair
-        </button>
       </footer>
     </div>
   );

@@ -2,7 +2,31 @@
 
 @theme {
   --color-marrom: #443627;
-  --color-laranja: #D98324;
-  --color-bege: #EFDCAB;
-  --color-creme: #F2F6D0;
+  --color-laranja: #d98324;
+  --color-bege: #efdcab;
+  --color-creme: #f2f6d0;
+  --color-laranja-escuro: #b86d17;
+  --color-borda: #e2cb8e;
+  --color-suave: #6b5844;
+  --color-perigo: #a32020;
+  --color-perigo-fundo: #f8d9d5;
+  --color-ok: #1f4d1f;
+  --color-ok-fundo: #dcebc9;
+}
+
+body {
+  font-family:
+    system-ui,
+    -apple-system,
+    "Segoe UI",
+    Roboto,
+    sans-serif;
+  -webkit-tap-highlight-color: transparent;
+}
+
+button:not(:disabled) {
+  cursor: pointer;
+}
+button:active:not(:disabled) {
+  transform: translateY(1px);
 }

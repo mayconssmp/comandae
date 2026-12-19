@@ -1,18 +1,17 @@
 import { useEffect, useState } from 'react';
 import { api, salvarSessao } from '../api';
-import { ESTABELECIMENTO_ID } from '../config';
 
 const TECLAS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'apagar', '0', 'entrar'];
 
-export default function Login({ aoEntrar }) {
+export default function Login({ loja, aoEntrar, aoTrocarLoja }) {
   const [usuarios, setUsuarios] = useState([]);
   const [escolhido, setEscolhido] = useState(null);
   const [pin, setPin] = useState('');
   const [erro, setErro] = useState('');
   const [enviando, setEnviando] = useState(false);
 
-  useEffect(() => {
-    api(`/estabelecimentos/${ESTABELECIMENTO_ID}/usuarios`)
+  useEffect(() => {--
+    api(`/estabelecimentos/${loja.id}/usuarios`)
       .then(setUsuarios)
       .catch(() => setErro('sem conexão com a API'));
   }, []);
@@ -25,7 +24,7 @@ export default function Login({ aoEntrar }) {
       const sessao = await api('/login', {
         metodo: 'POST',
         corpo: {
-          estabelecimento_id: ESTABELECIMENTO_ID,
+          lojaId: loja.id,
           usuario_id: escolhido.id,
           pin,
         },
@@ -57,7 +56,7 @@ export default function Login({ aoEntrar }) {
     <div className="flex min-h-screen flex-col bg-creme text-marrom">
       <header className="rounded-b-3xl bg-marrom px-6 pb-6 pt-10 text-center text-creme">
         <h1 className="text-3xl font-bold">Comandaê</h1>
-        <p className="text-sm">{escolhido ? escolhido.nome : 'Quem é você?'}</p>
+        <p className="text-sm">{escolhido ? escolhido.nome : loja.nome}</p>
       </header>
 
       <main className="flex flex-1 flex-col gap-4 p-6">

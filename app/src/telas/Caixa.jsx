@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { api } from "../api";
 import { reais, paraCentavos } from "../formatar";
 import Cabecalho from "../componentes/Cabecalho";
+import { Confirmar } from "../componentes/Modal";
 
 const FORMAS = [
   ["PIX", "PIX"],
@@ -36,6 +37,7 @@ export default function Caixa({ aoVoltar }) {
   const [inicial, setInicial] = useState("");
   const [erro, setErro] = useState("");
   const [fechado, setFechado] = useState(null);
+  const [confirmando, setConfirmando] = useState(false);
 
   const ler = useCallback(
     () =>
@@ -44,6 +46,7 @@ export default function Caixa({ aoVoltar }) {
         .catch((e) => setErro(e.message)),
     [],
   );
+
   useEffect(() => {
     ler();
   }, [ler]);
@@ -52,6 +55,7 @@ export default function Caixa({ aoVoltar }) {
     setErro("");
     const v = inicial.trim() ? paraCentavos(inicial) : 0;
     if (v === null) return setErro("valor inválido");
+
     try {
       await api("/caixa/abrir", {
         metodo: "POST",
@@ -64,8 +68,9 @@ export default function Caixa({ aoVoltar }) {
   }
 
   async function fechar() {
-    if (!window.confirm("Fechar o caixa agora?")) return;
+    setConfirmando(false);
     setErro("");
+
     try {
       setFechado(await api("/caixa/fechar", { metodo: "POST" }));
     } catch (e) {
@@ -84,6 +89,7 @@ export default function Caixa({ aoVoltar }) {
         }
         aoVoltar={aoVoltar}
       />
+
       <main className="flex flex-1 flex-col gap-3 p-6">
         {erro && (
           <p className="rounded-xl border-2 border-red-800 bg-red-100 p-3 text-sm font-semibold text-red-900">
@@ -111,6 +117,7 @@ export default function Caixa({ aoVoltar }) {
             <p className="rounded-xl border-2 border-laranja bg-orange-100 p-3 text-sm">
               <b>Atenção:</b> sem caixa aberto não é possível fechar contas.
             </p>
+
             <input
               value={inicial}
               onChange={(e) => setInicial(e.target.value)}
@@ -118,6 +125,7 @@ export default function Caixa({ aoVoltar }) {
               placeholder="Valor inicial da gaveta (troco)"
               className="h-12 rounded-xl border-2 border-marrom bg-white px-3 font-semibold"
             />
+
             <button
               onClick={abrir}
               className="mt-auto h-14 rounded-2xl bg-laranja text-lg font-bold"
@@ -132,9 +140,11 @@ export default function Caixa({ aoVoltar }) {
             <p className="text-sm">
               Valor inicial: {reais(caixa.valor_inicial_centavos)}
             </p>
+
             <Resumo r={caixa} />
+
             <button
-              onClick={fechar}
+              onClick={() => setConfirmando(true)}
               className="mt-auto h-14 rounded-2xl bg-laranja text-lg font-bold"
             >
               Fechar caixa
@@ -142,6 +152,14 @@ export default function Caixa({ aoVoltar }) {
           </>
         )}
       </main>
+
+      {confirmando && (
+        <Confirmar
+          titulo="Fechar o caixa agora?"
+          aoConfirmar={fechar}
+          aoCancelar={() => setConfirmando(false)}
+        />
+      )}
     </div>
   );
 }
