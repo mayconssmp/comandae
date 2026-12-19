@@ -1,37 +1,53 @@
+import { existsSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import Fastify from "fastify";
+import fastifyStatic from "@fastify/static";
+import { pool } from "./db.js";
+import { autenticar } from "./autenticacao.js";
+import produtosRotas from "./rotas/produtos.js";
+import autenticacaoRotas from "./rotas/autenticacao.js";
+import comandasRotas from "./rotas/comandas.js";
+import caixaRotas from "./rotas/caixa.js";
 
-import Fastify from 'fastify';
-import { pool } from './db.js';
-import produtosRotas from './rotas/produtos.js';
-import { autenticar } from './autenticacao.js';
-import autenticacaoRotas from './rotas/autenticacao.js';
-import comandasRotas from './rotas/comandas.js';
-import caixaRotas from './rotas/caixa.js';
+const pastaApp = fileURLToPath(new URL("../../app/dist/", import.meta.url));
 
 export function criarApp() {
   const app = Fastify({ logger: true });
 
   app.setErrorHandler((erro, req, reply) => {
     req.log.error(erro);
-    const status = erro.statusCode && erro.statusCode < 500 ? erro.statusCode : 500;
+    const status =
+      erro.statusCode && erro.statusCode < 500 ? erro.statusCode : 500;
     reply.code(status).send({
-      erro: status === 500 ? 'erro interno' : erro.message,
+      erro: status === 500 ? "erro interno" : erro.message,
     });
   });
 
+  app.decorate("autenticar", autenticar);
+
+  app.register(
+    async (api) => {
+      api.get("/saude", async () => {
+        await pool.query("select 1");
+        return { status: "ok" };
+      });
+      api.register(produtosRotas);
+      api.register(autenticacaoRotas);
+      api.register(comandasRotas);
+      api.register(caixaRotas);
+    },
+    { prefix: "/api" },
+  );
+
+  const temApp = existsSync(pastaApp);
+  if (temApp) app.register(fastifyStatic, { root: pastaApp });
+
   app.setNotFoundHandler((req, reply) => {
-    reply.code(404).send({ erro: 'rota não encontrada' });
+    if (temApp && req.method === "GET" && !req.url.startsWith("/api")) {
+      return reply.sendFile("index.html");
+    }
+    reply.code(404).send({ erro: "rota não encontrada" });
   });
-
-  app.get('/saude', async () => {
-    await pool.query('select 1');
-    return { status: 'ok' };
-  });
-    app.decorate('autenticar', autenticar);
-
-  app.register(produtosRotas);
-  app.register(autenticacaoRotas);
-  app.register(comandasRotas);
-  app.register(caixaRotas);
 
   return app;
 }
