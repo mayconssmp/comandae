@@ -38,7 +38,7 @@ export default function Login({ loja, aoEntrar, aoTrocarLoja }) {
       const sessao = await api("/login", {
         metodo: "POST",
         corpo: {
-          lojaId: loja.id,
+          estabelecimento_id: loja.id,
           usuario_id: escolhido.id,
           pin,
         },
