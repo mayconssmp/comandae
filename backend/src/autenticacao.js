@@ -22,4 +22,10 @@ export async function autenticar(req, reply) {
   const { sessao_id, ...usuario } = rows[0];
   req.usuario = usuario;
   req.sessaoId = sessao_id;
+  
+}
+export async function exigirAdmin(req, reply) {
+  if (req.usuario.nivel_acesso !== 'ADMIN') {
+    return reply.code(403).send({ erro: 'apenas o administrador pode fazer isso' });
+  }
 }

@@ -5,6 +5,7 @@ import produtosRotas from './rotas/produtos.js';
 import { autenticar } from './autenticacao.js';
 import autenticacaoRotas from './rotas/autenticacao.js';
 import comandasRotas from './rotas/comandas.js';
+import caixaRotas from './rotas/caixa.js';
 
 export function criarApp() {
   const app = Fastify({ logger: true });
@@ -30,6 +31,7 @@ export function criarApp() {
   app.register(produtosRotas);
   app.register(autenticacaoRotas);
   app.register(comandasRotas);
+  app.register(caixaRotas);
 
   return app;
 }
