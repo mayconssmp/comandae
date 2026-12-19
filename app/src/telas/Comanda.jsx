@@ -205,6 +205,18 @@ export default function Comanda({ id, usuario, aoVoltar, aoFechar }) {
             </button>
           ))}
       </main>
+
+      <footer className="sticky bottom-0 border-t-2 border-marrom bg-creme p-4">
+        <button
+          onClick={aoVoltar}
+          className="h-14 w-full rounded-2xl border-2 border-marrom bg-laranja text-lg font-bold"
+        >
+          Salvar e voltar
+        </button>
+        <p className="mt-1 text-center text-xs text-marrom/70">
+          Os itens já são gravados ao tocar neles.
+        </p>
+      </footer>
     </div>
   );
 }
