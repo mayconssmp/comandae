@@ -22,25 +22,38 @@ export default function TelaLoja({ aoEscolher }) {
   }
 
   return (
-    <div className="flex min-h-screen flex-col bg-creme text-marrom">
+    <div className="flex h-dvh flex-col overflow-hidden bg-creme text-marrom">
       <Cabecalho titulo="Comandaê" subtitulo="Informe o código da loja" />
-      <main className="flex flex-1 flex-col gap-4 p-6 pb-24">
-        <Aviso>{erro}</Aviso>
-        <Campo
-          rotulo="Código da loja"
-          value={codigo}
-          autoCapitalize="none"
-          onChange={(e) => setCodigo(e.target.value)}
-          placeholder="Ex.: teste"
-        />
+
+      <main className="flex flex-1 items-center justify-center px-6 pb-20">
+        <div className="w-full max-w-md rounded-3xl bg-white p-6 shadow-lg">
+          <h2 className="mb-2 text-xl font-bold text-center">Bem-vindo!</h2>
+
+          <p className="mb-6 text-center text-sm text-marrom/70">
+            Digite o código da sua loja para continuar.
+          </p>
+
+          <Campo
+            rotulo="Código da loja"
+            value={codigo}
+            autoCapitalize="none"
+            onChange={(e) => setCodigo(e.target.value)}
+            placeholder="Ex.: teste"
+          />
+
+          <Aviso>{erro}</Aviso>
+        </div>
+      </main>
+
+      <div className="shrink-0 p-4">
         <Botao
-          className="fixed bottom-0 left-0 w-full rounded-none"
+          className="w-full"
           disabled={codigo.trim().length < 3}
           onClick={continuar}
         >
           Continuar
         </Botao>
-      </main>
+      </div>
     </div>
   );
 }
