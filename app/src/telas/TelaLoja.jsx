@@ -24,7 +24,7 @@ export default function TelaLoja({ aoEscolher }) {
   return (
     <div className="flex min-h-screen flex-col bg-creme text-marrom">
       <Cabecalho titulo="Comandaê" subtitulo="Informe o código da loja" />
-      <main className="flex flex-1 flex-col gap-4 p-6">
+      <main className="flex flex-1 flex-col gap-4 p-6 pb-24">
         <Aviso>{erro}</Aviso>
         <Campo
           rotulo="Código da loja"
@@ -34,7 +34,7 @@ export default function TelaLoja({ aoEscolher }) {
           placeholder="Ex.: teste"
         />
         <Botao
-          className="mt-auto"
+          className="fixed bottom-0 left-0 w-full rounded-none"
           disabled={codigo.trim().length < 3}
           onClick={continuar}
         >
