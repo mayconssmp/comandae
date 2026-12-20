@@ -1,4 +1,3 @@
-
 import { useEffect, useState } from "react";
 import { api } from "../api";
 import { reais } from "../formatar";
@@ -71,33 +70,20 @@ export default function Comandas({ usuario, aoAbrir, aoVoltar, aoSair }) {
       c.a_pagar_centavos ??
         Math.max(
           0,
-          Number(c.total_centavos ?? 0) -
-            Number(c.desconto_centavos ?? 0),
+          Number(c.total_centavos ?? 0) - Number(c.desconto_centavos ?? 0),
         ),
     );
 
   const valorPago = (c) => Number(c.pago_centavos ?? 0);
 
   const valorFalta = (c) =>
-    Number(
-      c.falta_centavos ??
-        Math.max(0, valorDevido(c) - valorPago(c)),
-    );
+    Number(c.falta_centavos ?? Math.max(0, valorDevido(c) - valorPago(c)));
 
-  const totalAberto = lista.reduce(
-    (soma, c) => soma + valorDevido(c),
-    0,
-  );
+  const totalAberto = lista.reduce((soma, c) => soma + valorDevido(c), 0);
 
-  const totalPago = lista.reduce(
-    (soma, c) => soma + valorPago(c),
-    0,
-  );
+  const totalPago = lista.reduce((soma, c) => soma + valorPago(c), 0);
 
-  const faltaReceber = lista.reduce(
-    (soma, c) => soma + valorFalta(c),
-    0,
-  );
+  const faltaReceber = lista.reduce((soma, c) => soma + valorFalta(c), 0);
 
   return (
     <div className="flex h-dvh flex-col overflow-hidden bg-creme text-marrom">
@@ -176,4 +162,161 @@ export default function Comandas({ usuario, aoAbrir, aoVoltar, aoSair }) {
                   : "Não existem comandas abertas neste filtro."}
               </p>
             </div>
-          ) :
+          ) : (
+            visiveis.map((c) => {
+              const total = valorDevido(c);
+              const pago = valorPago(c);
+              const falta = valorFalta(c);
+
+              return (
+                <button
+                  key={c.id}
+                  type="button"
+                  onClick={() => aoAbrir(c.id)}
+                  className="w-full rounded-2xl border border-bege bg-white p-4 text-left shadow-sm transition active:scale-[0.99] active:bg-bege"
+                >
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="truncate text-lg font-bold">
+                        {c.identificador}
+                      </p>
+                      <p className="mt-1 text-xs text-marrom/60">
+                        {c.tipo === "MESA"
+                          ? "Mesa"
+                          : c.tipo === "NOME"
+                            ? "Por nome"
+                            : "Delivery"}
+                      </p>
+                    </div>
+
+                    <div className="shrink-0 text-right">
+                      <p className="text-lg font-bold">{reais(total)}</p>
+                      <p className="text-xs text-marrom/60">
+                        {c.itens} {c.itens === 1 ? "item" : "itens"}
+                      </p>
+                    </div>
+                  </div>
+
+                  {Number(c.desconto_centavos ?? 0) > 0 && (
+                    <div className="mt-2 flex justify-between text-sm">
+                      <span className="text-marrom/70">Desconto</span>
+                      <strong>{reais(Number(c.desconto_centavos))}</strong>
+                    </div>
+                  )}
+
+                  <div className="mt-3 space-y-1 border-t border-bege pt-3">
+                    <div className="flex justify-between text-sm">
+                      <span className="text-marrom/70">Já pago</span>
+                      <strong className="text-green-800">{reais(pago)}</strong>
+                    </div>
+
+                    <div className="flex justify-between text-sm">
+                      <span className="text-marrom/70">Falta pagar</span>
+                      <strong
+                        className={
+                          falta > 0 ? "text-red-800" : "text-green-800"
+                        }
+                      >
+                        {reais(falta)}
+                      </strong>
+                    </div>
+                  </div>
+
+                  <div className="mt-3 flex items-center justify-between border-t border-bege pt-3">
+                    <span className="text-xs text-marrom/60">
+                      Aberta por: {c.aberta_por}
+                    </span>
+                    <span className="text-sm font-bold text-marrom">
+                      Abrir →
+                    </span>
+                  </div>
+                </button>
+              );
+            })
+          )}
+        </section>
+
+        {novo && (
+          <section className="rounded-2xl border-2 border-marrom bg-white p-4 shadow-sm">
+            <h2 className="mb-1 text-lg font-bold">Nova comanda</h2>
+            <p className="mb-4 text-sm text-marrom/60">
+              Escolha o tipo e informe a identificação.
+            </p>
+
+            <div className="mb-3 grid grid-cols-3 gap-2">
+              {TIPOS.map((t) => (
+                <button
+                  key={t}
+                  type="button"
+                  onClick={() => setTipo(t)}
+                  aria-pressed={tipo === t}
+                  className={`min-h-11 rounded-xl border-2 border-marrom px-2 text-sm font-bold ${
+                    tipo === t ? "bg-laranja" : "bg-bege"
+                  }`}
+                >
+                  {t === "MESA" ? "Mesa" : t === "NOME" ? "Nome" : "Delivery"}
+                </button>
+              ))}
+            </div>
+
+            <label className="mb-2 block text-sm font-bold">
+              {tipo === "MESA"
+                ? "Identificação da mesa"
+                : tipo === "NOME"
+                  ? "Nome do cliente"
+                  : "Identificação do delivery"}
+            </label>
+
+            <input
+              value={identificador}
+              onChange={(e) => setIdentificador(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") criar();
+              }}
+              placeholder={
+                tipo === "MESA"
+                  ? "Ex.: Mesa 03"
+                  : tipo === "NOME"
+                    ? "Ex.: Carlos"
+                    : "Ex.: Pedido 25"
+              }
+              className="h-12 w-full rounded-xl border-2 border-marrom bg-creme px-3 font-semibold outline-none focus:ring-2 focus:ring-laranja"
+            />
+
+            <button
+              type="button"
+              onClick={criar}
+              disabled={!identificador.trim() || criando}
+              className="mt-3 h-12 w-full rounded-xl bg-laranja font-bold disabled:opacity-50"
+            >
+              {criando ? "Abrindo..." : "Abrir comanda"}
+            </button>
+          </section>
+        )}
+      </main>
+
+      <footer className="shrink-0 border-t-2 border-bege bg-creme p-4">
+        <button
+          type="button"
+          onClick={() => {
+            setNovo((v) => !v);
+            setErro("");
+          }}
+          className="h-14 w-full rounded-2xl bg-laranja text-lg font-bold shadow-sm"
+        >
+          {novo ? "Fechar formulário" : "+ Nova comanda"}
+        </button>
+
+        {aoSair && (
+          <button
+            type="button"
+            onClick={aoSair}
+            className="mt-2 h-11 w-full rounded-2xl border-2 border-marrom bg-bege font-bold"
+          >
+            Sair
+          </button>
+        )}
+      </footer>
+    </div>
+  );
+}
