@@ -1,7 +1,9 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { api } from "../api";
 import { reais, paraCentavos } from "../formatar";
 import Cabecalho from "../componentes/Cabecalho";
+import { PedirTexto } from "../componentes/modal";
+import { Botao, Aviso, Campo, Chip } from "../componentes/ui";
 
 const METODOS = [
   ["PIX", "PIX"],
@@ -10,100 +12,133 @@ const METODOS = [
   ["CREDITO", "Crédito"],
 ];
 
-const nomeMetodo = (m) => METODOS.find(([k]) => k === m)[1];
+const nomeMetodo = (m) => METODOS.find(([k]) => k === m)?.[1] ?? m;
 
 export default function FecharConta({ id, aoVoltar, aoConcluir }) {
   const [comanda, setComanda] = useState(null);
   const [desconto, setDesconto] = useState("");
-  const [pagamentos, setPagamentos] = useState([]);
+  const [mostrarDesconto, setMostrarDesconto] = useState(false);
   const [metodo, setMetodo] = useState("PIX");
   const [valor, setValor] = useState("");
   const [recebido, setRecebido] = useState("");
+  const [estornando, setEstornando] = useState(null);
   const [erro, setErro] = useState("");
-  const [resultado, setResultado] = useState(null);
+  const [aviso, setAviso] = useState("");
+  const [fechada, setFechada] = useState(null);
   const [enviando, setEnviando] = useState(false);
 
-  useEffect(() => {
-    api(`/comandas/${id}`)
-      .then(setComanda)
-      .catch((e) => setErro(e.message));
-  }, [id]);
+  const ler = useCallback(
+    () =>
+      api(`/comandas/${id}`)
+        .then((c) => {
+          setComanda(c);
+          return c;
+        })
+        .catch((e) => {
+          setErro(e.message);
+          throw e;
+        }),
+    [id],
+  );
 
-  if (resultado) {
+  useEffect(() => {
+    ler()
+      .then((c) => {
+        if (c?.desconto_centavos > 0) {
+          setDesconto((c.desconto_centavos / 100).toFixed(2).replace(".", ","));
+          setMostrarDesconto(true);
+        }
+      })
+      .catch(() => {});
+  }, [ler]);
+
+  if (fechada) {
     return (
-      <div className="flex h-dvh flex-col overflow-hidden bg-creme text-marrom">
+      <div className="flex min-h-screen flex-col bg-creme text-marrom">
         <Cabecalho
           titulo="Conta fechada"
-          subtitulo={reais(resultado.total_centavos)}
+          subtitulo={reais(fechada.total_centavos)}
         />
 
-        <main className="flex flex-1 items-center justify-center px-6 pb-20">
-          <div className="w-full max-w-md rounded-3xl bg-white p-6 text-center shadow-lg">
-            <div className="mb-4 text-5xl">✓</div>
-            <p className="rounded-xl bg-green-100 p-4 text-lg font-bold text-green-900">
-              Pagamento registrado.
-            </p>
-
-            {resultado.troco_centavos > 0 && (
-              <p className="mt-4 text-xl font-bold">
-                Troco: {reais(resultado.troco_centavos)}
-              </p>
-            )}
-          </div>
+        <main className="flex flex-1 p-6">
+          <Aviso tipo="ok">Conta quitada e fechada.</Aviso>
         </main>
 
-        <div className="shrink-0 p-4">
-          <button
-            onClick={aoConcluir}
-            className="h-14 w-full rounded-2xl bg-laranja text-lg font-bold"
-          >
+        <footer className="sticky bottom-0 border-t-2 border-bege bg-creme p-4">
+          <Botao className="w-full" onClick={aoConcluir}>
             Voltar às comandas
-          </button>
-        </div>
+          </Botao>
+        </footer>
       </div>
     );
   }
 
-  if (!comanda) return <p className="p-6">{erro || "Carregando..."}</p>;
-
-  const descontoC = paraCentavos(desconto) ?? 0;
-  const total = Math.max(0, comanda.total_centavos - descontoC);
-  const pago = pagamentos.reduce((a, p) => a + p.valor_centavos, 0);
-  const falta = total - pago;
-
-  function adicionar() {
-    setErro("");
-    const valorC = valor.trim() ? paraCentavos(valor) : falta;
-    if (!valorC || valorC <= 0) return setErro("informe um valor válido");
-    if (valorC > falta) return setErro("o valor é maior do que falta pagar");
-
-    const p = { metodo, valor_centavos: valorC };
-
-    if (metodo === "DINHEIRO") {
-      const recebidoC = recebido.trim() ? paraCentavos(recebido) : valorC;
-      if (recebidoC === null || recebidoC < valorC)
-        return setErro("valor recebido menor que o valor pago");
-      p.valor_recebido_centavos = recebidoC;
-    }
-
-    setPagamentos([...pagamentos, p]);
-    setValor("");
-    setRecebido("");
+  if (!comanda) {
+    return <p className="p-6">{erro || "Carregando..."}</p>;
   }
 
-  async function concluir() {
+  const descontoC = desconto.trim() ? paraCentavos(desconto) : 0;
+
+  const aPagar = Math.max(0, comanda.total_centavos - (descontoC ?? 0));
+
+  const pago = comanda.pago_centavos ?? 0;
+  const falta = aPagar - pago;
+
+  async function registrar() {
     setErro("");
+    setAviso("");
+
+    if (descontoC === null) {
+      return setErro("Desconto inválido");
+    }
+
+    const valorC = valor.trim() ? paraCentavos(valor) : falta;
+
+    if (!valorC || valorC <= 0) {
+      return setErro("Informe um valor válido");
+    }
+
+    if (valorC > falta) {
+      return setErro("O valor é maior do que falta pagar");
+    }
+
+    const p = {
+      metodo,
+      valor_centavos: valorC,
+    };
+
+    if (metodo === "DINHEIRO") {
+      const r = recebido.trim() ? paraCentavos(recebido) : valorC;
+
+      if (r === null || r < valorC) {
+        return setErro("Valor recebido menor que o valor pago");
+      }
+
+      p.valor_recebido_centavos = r;
+    }
+
     setEnviando(true);
 
     try {
-      const r = await api(`/comandas/${id}/fechar`, {
+      const resp = await api(`/comandas/${id}/pagamentos`, {
         metodo: "POST",
         corpo: {
-          ...(descontoC > 0 ? { desconto_centavos: descontoC } : {}),
-          pagamentos,
+          pagamentos: [p],
+          desconto_centavos: descontoC,
         },
       });
-      setResultado(r);
+
+      const atualizada = await api(`/comandas/${id}`);
+
+      setComanda(atualizada);
+      setValor("");
+      setRecebido("");
+
+      setAviso(
+        resp.troco_centavos > 0
+          ? `Pagamento salvo! Troco: ${reais(resp.troco_centavos)}`
+          : `Pagamento de ${reais(valorC)} salvo com sucesso!`,
+      );
     } catch (e) {
       setErro(e.message);
     } finally {
@@ -111,137 +146,167 @@ export default function FecharConta({ id, aoVoltar, aoConcluir }) {
     }
   }
 
-  const campo =
-    "h-12 w-full rounded-xl border-2 border-marrom bg-white px-3 font-semibold";
+  async function estornar(motivo) {
+    const p = estornando;
+
+    setEstornando(null);
+    setErro("");
+    setAviso("");
+
+    try {
+      await api(`/comandas/${id}/pagamentos/${p.id}/estornar`, {
+        metodo: "POST",
+        corpo: { motivo },
+      });
+
+      await ler();
+      setAviso("Pagamento estornado com sucesso.");
+    } catch (e) {
+      setErro(e.message);
+    }
+  }
+
+  async function fechar() {
+    setErro("");
+    setEnviando(true);
+
+    try {
+      setFechada(
+        await api(`/comandas/${id}/fechar`, {
+          metodo: "POST",
+          corpo: {
+            desconto_centavos: descontoC ?? 0,
+          },
+        }),
+      );
+    } catch (e) {
+      setErro(e.message);
+    } finally {
+      setEnviando(false);
+    }
+  }
 
   return (
-    <div className="flex h-dvh flex-col overflow-hidden bg-creme text-marrom">
+    <div className="flex min-h-screen flex-col bg-creme text-marrom">
       <Cabecalho
         titulo="Fechar conta"
         subtitulo={comanda.identificador}
         aoVoltar={aoVoltar}
       />
 
-      <main className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-6 pb-4">
-        {erro && (
-          <p className="rounded-xl border-2 border-red-800 bg-red-100 p-3 text-sm font-semibold text-red-900">
-            {erro}
-          </p>
-        )}
+      <main className="flex flex-1 flex-col gap-4 p-6">
+        <div className="rounded-3xl bg-marrom p-5 text-center text-creme">
+          <p className="text-sm">Falta pagar</p>
 
-        <div className="rounded-2xl border border-bege bg-bege p-4">
-          <p className="flex justify-between">
-            <span>Subtotal</span>
-            <span>{reais(comanda.total_centavos)}</span>
-          </p>
-          <p className="flex justify-between">
-            <span>Desconto</span>
-            <span>- {reais(descontoC)}</span>
-          </p>
-          <p className="flex justify-between text-lg font-bold">
-            <span>Total</span>
-            <span>{reais(total)}</span>
+          <p className="text-4xl font-bold">{reais(Math.max(0, falta))}</p>
+
+          <p className="mt-1 text-sm">
+            Total {reais(aPagar)}
+            {pago > 0 && ` · pago ${reais(pago)}`}
           </p>
         </div>
 
-        <input
-          value={desconto}
-          onChange={(e) => setDesconto(e.target.value)}
-          inputMode="decimal"
-          placeholder="Desconto em reais (opcional)"
-          className={campo}
-        />
-
-        <h2 className="mt-2 text-xs font-bold uppercase tracking-widest text-marrom/70">
-          Pagamentos
-        </h2>
-
-        {pagamentos.map((p, i) => (
-          <div
-            key={i}
-            className="flex items-center justify-between gap-2 rounded-2xl border border-bege bg-bege p-3"
-          >
-            <span className="font-bold">
-              {nomeMetodo(p.metodo)} · {reais(p.valor_centavos)}
-              {p.metodo === "DINHEIRO" &&
-                p.valor_recebido_centavos > p.valor_centavos &&
-                ` (troco ${reais(p.valor_recebido_centavos - p.valor_centavos)})`}
-            </span>
-
-            <button
-              onClick={() =>
-                setPagamentos(pagamentos.filter((_, j) => j !== i))
-              }
-              className="h-9 shrink-0 rounded-lg border-2 border-red-800 px-3 font-bold text-red-800"
-            >
-              Remover
-            </button>
-          </div>
-        ))}
+        {falta < 0 && (
+          <Aviso>O desconto deixa a conta abaixo do que já foi pago.</Aviso>
+        )}
 
         {falta > 0 && (
-          <div className="flex flex-col gap-2 rounded-2xl border-2 border-marrom p-3">
-            <div className="flex gap-2 overflow-x-auto">
+          <>
+            <div className="grid grid-cols-4 gap-2">
               {METODOS.map(([k, nome]) => (
-                <button
+                <Chip
                   key={k}
+                  ativo={metodo === k}
+                  className="px-0 text-sm"
                   onClick={() => setMetodo(k)}
-                  className={`h-11 shrink-0 rounded-xl border-2 border-marrom px-4 font-bold ${
-                    metodo === k ? "bg-laranja" : "bg-bege"
-                  }`}
                 >
                   {nome}
-                </button>
+                </Chip>
               ))}
             </div>
 
-            <input
-              value={valor}
-              onChange={(e) => setValor(e.target.value)}
+            <Campo
+              rotulo="Valor"
               inputMode="decimal"
-              placeholder={`Valor (vazio = restante ${reais(falta)})`}
-              className={campo}
+              value={valor}
+              placeholder={`vazio = ${reais(falta)}`}
+              onChange={(e) => setValor(e.target.value)}
             />
 
             {metodo === "DINHEIRO" && (
-              <input
+              <Campo
+                rotulo="Recebido em dinheiro"
+                inputMode="decimal"
                 value={recebido}
                 onChange={(e) => setRecebido(e.target.value)}
-                inputMode="decimal"
-                placeholder="Valor recebido em dinheiro"
-                className={campo}
               />
             )}
-
-            <button
-              onClick={adicionar}
-              className="h-12 rounded-xl border-2 border-marrom bg-bege font-bold"
-            >
-              + Adicionar pagamento
-            </button>
-          </div>
+          </>
         )}
 
-        <p
-          className={`rounded-xl p-3 font-bold ${
-            falta === 0 ? "bg-green-100 text-green-900" : "bg-bege"
-          }`}
-        >
-          {falta === 0
-            ? "Conta quitada · falta R$ 0,00"
-            : `Falta pagar ${reais(falta)}`}
-        </p>
+        {mostrarDesconto ? (
+          <Campo
+            rotulo="Desconto em reais"
+            inputMode="decimal"
+            value={desconto}
+            onChange={(e) => setDesconto(e.target.value)}
+          />
+        ) : (
+          <button
+            onClick={() => setMostrarDesconto(true)}
+            className="self-start text-sm font-bold underline"
+          >
+            Aplicar desconto
+          </button>
+        )}
+
+        {(comanda.pagamentos ?? []).length > 0 && (
+          <ul className="flex flex-col divide-y divide-borda text-sm">
+            {comanda.pagamentos.map((p) => (
+              <li key={p.id} className="flex items-center justify-between py-2">
+                <span>
+                  {nomeMetodo(p.metodo)} · {reais(p.valor_centavos)}
+                  {p.troco_centavos > 0 &&
+                    ` · troco ${reais(p.troco_centavos)}`}
+                </span>
+
+                <button
+                  onClick={() => setEstornando(p)}
+                  className="font-bold underline"
+                >
+                  Estornar
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
       </main>
 
-      <div className="shrink-0 border-t border-bege bg-creme p-4">
-        <button
-          onClick={concluir}
-          disabled={falta !== 0 || total === 0 || enviando}
-          className="h-14 w-full rounded-2xl bg-laranja text-lg font-bold disabled:opacity-50"
-        >
-          {enviando ? "Registrando..." : "Concluir"}
-        </button>
-      </div>
+      <footer className="sticky bottom-0 flex flex-col gap-2 border-t-2 border-bege bg-creme p-4">
+        <Aviso>{erro}</Aviso>
+        <Aviso tipo="ok">{aviso}</Aviso>
+
+        {falta > 0 && (
+          <Botao className="w-full" disabled={enviando} onClick={registrar}>
+            {enviando ? "Salvando..." : "Registrar pagamento"}
+          </Botao>
+        )}
+
+        {falta === 0 && aPagar > 0 && (
+          <Botao className="w-full" disabled={enviando} onClick={fechar}>
+            {enviando ? "Fechando..." : "Fechar conta"}
+          </Botao>
+        )}
+      </footer>
+
+      {estornando && (
+        <PedirTexto
+          titulo="Estornar pagamento"
+          rotulo="Motivo"
+          aoConfirmar={estornar}
+          aoCancelar={() => setEstornando(null)}
+        />
+      )}
     </div>
   );
 }
