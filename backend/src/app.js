@@ -9,6 +9,7 @@ import autenticacaoRotas from "./rotas/autenticacao.js";
 import comandasRotas from "./rotas/comandas.js";
 import cadastrosRotas from "./rotas/cadastro.js";
 import caixaRotas from "./rotas/caixa.js";
+import pagamentosRotas from "./rotas/pagamentos.js";
 
 const pastaApp = fileURLToPath(new URL("../../app/dist/", import.meta.url));
 
@@ -37,6 +38,7 @@ export function criarApp() {
       api.register(comandasRotas);
       api.register(caixaRotas);
       api.register(cadastrosRotas);
+      api.register(pagamentosRotas);
     },
     { prefix: "/api" },
   );
