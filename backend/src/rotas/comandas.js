@@ -95,24 +95,53 @@ export default async function comandasRotas(app) {
   // Listar comandas abertas
   app.get("/comandas", protegida, async (req) => {
     const { rows } = await pool.query(
-      `select c.id, c.identificador, c.tipo, c.aberta_em,
-              u.nome as aberta_por,
-              (count(i.id) filter (where i.status = 'ATIVO'))::int as itens,
-              coalesce(
-                sum(i.quantidade * i.preco_unitario_centavos)
-                filter (where i.status = 'ATIVO'),
-                0
-              )::int as total_centavos
+      `select
+         c.id,
+         c.identificador,
+         c.tipo,
+         c.aberta_em,
+         u.nome as aberta_por,
+         coalesce(i.itens, 0)::int as itens,
+         coalesce(i.total_centavos, 0)::int as total_centavos,
+         coalesce(c.desconto_centavos, 0)::int as desconto_centavos,
+         coalesce(p.pago_centavos, 0)::int as pago_centavos,
+         greatest(
+           0,
+           coalesce(i.total_centavos, 0) -
+           coalesce(c.desconto_centavos, 0)
+         )::int as a_pagar_centavos,
+         greatest(
+           0,
+           coalesce(i.total_centavos, 0) -
+           coalesce(c.desconto_centavos, 0) -
+           coalesce(p.pago_centavos, 0)
+         )::int as falta_centavos
        from comandas c
        join usuarios u
          on u.estabelecimento_id = c.estabelecimento_id
         and u.id = c.aberta_por
-       left join itens_comanda i
-         on i.estabelecimento_id = c.estabelecimento_id
-        and i.comanda_id = c.id
+       left join lateral (
+         select
+           count(*) filter (where status = 'ATIVO')::int as itens,
+           coalesce(
+             sum(quantidade * preco_unitario_centavos)
+             filter (where status = 'ATIVO'),
+             0
+           )::int as total_centavos
+         from itens_comanda
+         where estabelecimento_id = c.estabelecimento_id
+           and comanda_id = c.id
+       ) i on true
+       left join lateral (
+         select
+           coalesce(sum(valor_centavos), 0)::int as pago_centavos
+         from pagamentos
+         where estabelecimento_id = c.estabelecimento_id
+           and comanda_id = c.id
+           and estornado_em is null
+       ) p on true
        where c.estabelecimento_id = $1
          and c.status = 'ABERTA'
-       group by c.id, u.nome
        order by c.aberta_em`,
       [req.usuario.estabelecimento_id],
     );
@@ -168,7 +197,8 @@ export default async function comandasRotas(app) {
       const total_centavos = itens
         .filter((i) => i.status === "ATIVO")
         .reduce(
-          (soma, i) => soma + i.quantidade * i.preco_unitario_centavos,
+          (soma, i) =>
+            soma + Number(i.quantidade) * Number(i.preco_unitario_centavos),
           0,
         );
 
@@ -186,17 +216,19 @@ export default async function comandasRotas(app) {
 
       // Calcular valores
       const pago_centavos = pagamentos.reduce(
-        (s, p) => s + p.valor_centavos,
+        (soma, p) => soma + Number(p.valor_centavos),
         0,
       );
 
-      const a_pagar_centavos =
-        total_centavos - (comanda.desconto_centavos ?? 0);
+      const desconto_centavos = Number(comanda.desconto_centavos ?? 0);
+
+      const a_pagar_centavos = Math.max(0, total_centavos - desconto_centavos);
 
       const falta_centavos = Math.max(0, a_pagar_centavos - pago_centavos);
 
       return {
         ...comanda,
+        desconto_centavos,
         itens,
         pagamentos,
         total_centavos,
