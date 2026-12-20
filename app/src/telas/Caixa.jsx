@@ -3,6 +3,8 @@ import { api } from "../api";
 import { reais, paraCentavos } from "../formatar";
 import Cabecalho from "../componentes/Cabecalho";
 import { Confirmar } from "../componentes/modal";
+import NovoMovimento from "../componentes/NovoMovimento";
+import { Botao, Cartao, Secao } from "../componentes/ui";
 
 const FORMAS = [
   ["PIX", "PIX"],
@@ -25,6 +27,14 @@ function Resumo({ r }) {
         <span>{reais(r.total_vendido_centavos)}</span>
       </p>
       <p className="mt-2 flex justify-between font-bold">
+        <p className="mt-2 flex justify-between text-sm">
+          <span>Suprimentos</span>
+          <span>{reais(r.suprimentos_centavos)}</span>
+        </p>
+        <p className="flex justify-between text-sm">
+          <span>Sangrias</span>
+          <span>- {reais(r.sangrias_centavos)}</span>
+        </p>
         <span>Dinheiro esperado na gaveta</span>
         <span>{reais(r.dinheiro_esperado_centavos)}</span>
       </p>
@@ -38,6 +48,16 @@ export default function Caixa({ aoVoltar }) {
   const [erro, setErro] = useState("");
   const [fechado, setFechado] = useState(null);
   const [confirmando, setConfirmando] = useState(false);
+  const [movimento, setMovimento] = useState(null);
+
+  async function registrar(corpo) {
+    await api(`/caixa/${movimento === "SANGRIA" ? "sangria" : "suprimento"}`, {
+      metodo: "POST",
+      corpo,
+    });
+    setMovimento(null);
+    ler();
+  }
 
   const ler = useCallback(
     () =>
@@ -143,6 +163,44 @@ export default function Caixa({ aoVoltar }) {
 
             <Resumo r={caixa} />
 
+            <div className="flex gap-2">
+              <Botao
+                variante="secundario"
+                className="h-12 flex-1 text-base"
+                onClick={() => setMovimento("SANGRIA")}
+              >
+                Sangria
+              </Botao>
+              <Botao
+                variante="secundario"
+                className="h-12 flex-1 text-base"
+                onClick={() => setMovimento("SUPRIMENTO")}
+              >
+                Suprimento
+              </Botao>
+            </div>
+            {caixa.movimentos.length > 0 && (
+              <>
+                <Secao>Movimentos do caixa</Secao>
+                {caixa.movimentos.map((m) => (
+                  <Cartao key={m.id}>
+                    <p className="flex justify-between font-bold">
+                      <span>
+                        {m.tipo === "SANGRIA" ? "Sangria" : "Suprimento"}
+                      </span>
+                      <span>
+                        {m.tipo === "SANGRIA" ? "- " : ""}
+                        {reais(m.valor_centavos)}
+                      </span>
+                    </p>
+                    <p className="text-sm">
+                      {m.motivo} · {m.registrado_por}
+                    </p>
+                  </Cartao>
+                ))}
+              </>
+            )}
+
             <button
               onClick={() => setConfirmando(true)}
               className="mt-auto h-14 rounded-2xl bg-laranja text-lg font-bold"
@@ -158,6 +216,13 @@ export default function Caixa({ aoVoltar }) {
           titulo="Fechar o caixa agora?"
           aoConfirmar={fechar}
           aoCancelar={() => setConfirmando(false)}
+        />
+      )}
+      {movimento && (
+        <NovoMovimento
+          tipo={movimento}
+          aoConfirmar={registrar}
+          aoCancelar={() => setMovimento(null)}
         />
       )}
     </div>
