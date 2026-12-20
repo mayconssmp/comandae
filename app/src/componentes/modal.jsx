@@ -50,7 +50,14 @@ export function PedirTexto({
   );
 }
 
-export function Confirmar({ titulo, texto, aoConfirmar, aoCancelar }) {
+export function Confirmar({
+  titulo,
+  texto,
+  rotuloConfirmar = "Confirmar",
+  perigo = false,
+  aoConfirmar,
+  aoCancelar,
+}) {
   return (
     <Fundo>
       <h2 className="text-xl font-bold">{titulo}</h2>
@@ -59,8 +66,12 @@ export function Confirmar({ titulo, texto, aoConfirmar, aoCancelar }) {
         <Botao variante="secundario" className="flex-1" onClick={aoCancelar}>
           Voltar
         </Botao>
-        <Botao className="flex-1" onClick={aoConfirmar}>
-          Confirmar
+        <Botao
+          variante={perigo ? "perigo" : "primario"}
+          className="flex-1"
+          onClick={aoConfirmar}
+        >
+          {rotuloConfirmar}
         </Botao>
       </div>
     </Fundo>

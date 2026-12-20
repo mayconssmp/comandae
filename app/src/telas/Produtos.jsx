@@ -2,7 +2,16 @@ import { useCallback, useEffect, useState } from "react";
 import { api } from "../api";
 import { reais, paraCentavos } from "../formatar";
 import Cabecalho from "../componentes/Cabecalho";
-import { Botao, Cartao, Aviso, Campo, Chip, Secao } from "../componentes/ui";
+import {
+  Botao,
+  Cartao,
+  Aviso,
+  Campo,
+  Chip,
+  Interruptor,
+  Secao,
+} from "../componentes/ui";
+import { Confirmar } from "../componentes/modal";
 
 const centavosParaTexto = (c) =>
   c == null ? "" : (c / 100).toFixed(2).replace(".", ",");
@@ -11,8 +20,10 @@ export default function Produtos({ aoVoltar }) {
   const [produtos, setProdutos] = useState([]);
   const [categorias, setCategorias] = useState([]);
   const [form, setForm] = useState(null);
-  const [editandoId, setEditandoId] = useState(null);
+  const [editando, setEditando] = useState(null);
+  const [emCategorias, setEmCategorias] = useState(false);
   const [novaCategoria, setNovaCategoria] = useState("");
+  const [excluindo, setExcluindo] = useState(null);
   const [erro, setErro] = useState("");
 
   const ler = useCallback(async () => {
@@ -45,19 +56,25 @@ export default function Produtos({ aoVoltar }) {
   }
 
   function novo() {
-    setEditandoId(null);
+    const primeira = categorias.find((c) => c.ativa);
+    if (!primeira) {
+      setErro("Crie uma categoria antes de cadastrar produtos.");
+      setEmCategorias(true);
+      return;
+    }
+    setEditando(null);
     setErro("");
     setForm({
       nome: "",
       preco: "",
       custo: "",
       disponivel: true,
-      categoria_id: String(categorias.find((c) => c.ativa)?.id ?? ""),
+      categoria_id: String(primeira.id),
     });
   }
 
   function editar(p) {
-    setEditandoId(p.id);
+    setEditando(p);
     setErro("");
     setForm({
       nome: p.nome,
@@ -72,7 +89,7 @@ export default function Produtos({ aoVoltar }) {
     const preco = paraCentavos(form.preco);
     const custo = form.custo.trim() ? paraCentavos(form.custo) : null;
     if (!form.nome.trim()) return setErro("informe o nome");
-    if (!form.categoria_id) return setErro("crie uma categoria primeiro");
+    if (!form.categoria_id) return setErro("escolha uma categoria");
     if (preco === null) return setErro("preço inválido");
     if (form.custo.trim() && custo === null) return setErro("custo inválido");
     const base = {
@@ -82,8 +99,8 @@ export default function Produtos({ aoVoltar }) {
       disponivel: form.disponivel,
     };
     const feito = await chamar(() =>
-      editandoId
-        ? api(`/admin/produtos/${editandoId}`, {
+      editando
+        ? api(`/admin/produtos/${editando.id}`, {
             metodo: "PATCH",
             corpo: { ...base, custo_centavos: custo },
           })
@@ -106,76 +123,270 @@ export default function Produtos({ aoVoltar }) {
       }),
     );
 
+  async function desativarOuReativar() {
+    const feito = await alternar(editando, "ativo");
+    if (feito) setForm(null);
+  }
+
+  async function excluir() {
+    const alvo = excluindo;
+    setExcluindo(null);
+    const feito = await chamar(() =>
+      api(
+        alvo.tipo === "produto"
+          ? `/admin/produtos/${alvo.id}`
+          : `/admin/categorias/${alvo.id}`,
+        { metodo: "DELETE" },
+      ),
+    );
+    if (feito && alvo.tipo === "produto") setForm(null);
+  }
+
+  const modalExcluir = excluindo && (
+    <Confirmar
+      perigo
+      rotuloConfirmar="Excluir"
+      titulo={`Excluir “${excluindo.nome}”?`}
+      texto={
+        excluindo.tipo === "produto"
+          ? "Não dá para desfazer. Produto que já foi vendido não pode ser excluído: desative-o."
+          : "Não dá para desfazer. A categoria só pode ser excluída se não tiver nenhum produto."
+      }
+      aoConfirmar={excluir}
+      aoCancelar={() => setExcluindo(null)}
+    />
+  );
+
+  async function criarCategoria() {
+    const feito = await chamar(() =>
+      api("/admin/categorias", {
+        metodo: "POST",
+        corpo: { nome: novaCategoria.trim(), ordem: categorias.length + 1 },
+      }),
+    );
+    if (feito) setNovaCategoria("");
+  }
+
+  /* ---------- Tela: novo / editar produto ---------- */
   if (form) {
+    const preco = paraCentavos(form.preco);
+    const custo = form.custo.trim() ? paraCentavos(form.custo) : null;
+    const lucro =
+      preco !== null && preco > 0 && custo !== null ? preco - custo : null;
+    const opcoes = categorias.filter(
+      (c) => c.ativa || String(c.id) === form.categoria_id,
+    );
+
     return (
       <div className="flex min-h-screen flex-col bg-creme text-marrom">
         <Cabecalho
-          titulo={editandoId ? "Editar produto" : "Novo produto"}
-          aoVoltar={() => setForm(null)}
+          titulo={editando ? "Editar produto" : "Novo produto"}
+          aoVoltar={() => {
+            setErro("");
+            setForm(null);
+          }}
         />
-        <main className="flex flex-1 flex-col gap-3 p-6">
+        <main className="flex flex-1 flex-col gap-5 p-6">
           <Aviso>{erro}</Aviso>
+
           <Campo
-            rotulo="Nome"
+            rotulo="Nome do produto"
+            placeholder="Ex.: Água de coco"
             value={form.nome}
             onChange={(e) => setForm({ ...form, nome: e.target.value })}
           />
-          <label className="flex flex-col gap-1 text-sm font-bold">
-            Categoria
-            <select
-              value={form.categoria_id}
-              onChange={(e) =>
-                setForm({ ...form, categoria_id: e.target.value })
-              }
-              className="h-12 rounded-xl border-2 border-marrom bg-white px-3 text-base font-semibold"
-            >
-              {categorias
-                .filter((c) => c.ativa || String(c.id) === form.categoria_id)
-                .map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.nome}
-                  </option>
-                ))}
-            </select>
-          </label>
-          <div className="flex gap-3">
-            <Campo
-              rotulo="Preço de venda"
-              inputMode="decimal"
-              value={form.preco}
-              onChange={(e) => setForm({ ...form, preco: e.target.value })}
-            />
-            <Campo
-              rotulo="Custo (opcional)"
-              inputMode="decimal"
-              value={form.custo}
-              onChange={(e) => setForm({ ...form, custo: e.target.value })}
-            />
-          </div>
-          <div className="flex items-center justify-between">
-            <span className="text-sm font-bold">Disponível para venda</span>
-            <div className="flex gap-2">
-              <Chip
-                ativo={form.disponivel}
-                onClick={() => setForm({ ...form, disponivel: true })}
-              >
-                Sim
-              </Chip>
-              <Chip
-                ativo={!form.disponivel}
-                onClick={() => setForm({ ...form, disponivel: false })}
-              >
-                Não
-              </Chip>
+
+          <div className="flex flex-col gap-2">
+            <span className="text-sm font-bold">Categoria</span>
+            <div className="flex flex-wrap gap-2">
+              {opcoes.map((c) => (
+                <Chip
+                  key={c.id}
+                  ativo={String(c.id) === form.categoria_id}
+                  onClick={() =>
+                    setForm({ ...form, categoria_id: String(c.id) })
+                  }
+                >
+                  {c.nome}
+                </Chip>
+              ))}
             </div>
           </div>
-          <Botao className="mt-auto" onClick={salvar}>
+
+          <div className="flex flex-col gap-2">
+            <div className="flex gap-3">
+              <Campo
+                rotulo="Preço de venda"
+                prefixo="R$"
+                classeRotulo="min-w-0 flex-1"
+                inputMode="decimal"
+                placeholder="0,00"
+                value={form.preco}
+                onChange={(e) => setForm({ ...form, preco: e.target.value })}
+              />
+              <Campo
+                rotulo="Custo"
+                prefixo="R$"
+                classeRotulo="min-w-0 flex-1"
+                inputMode="decimal"
+                placeholder="opcional"
+                value={form.custo}
+                onChange={(e) => setForm({ ...form, custo: e.target.value })}
+              />
+            </div>
+            {lucro !== null && (
+              <p
+                className={`text-sm font-semibold ${lucro < 0 ? "text-perigo" : "text-suave"}`}
+              >
+                {lucro < 0 ? "Prejuízo" : "Lucro"} de {reais(Math.abs(lucro))}{" "}
+                por unidade
+              </p>
+            )}
+          </div>
+
+          <Cartao className="flex items-center justify-between gap-4">
+            <div>
+              <p className="font-bold">Disponível para venda</p>
+              <p className="text-sm text-suave">
+                Desligue quando o produto acabar.
+              </p>
+            </div>
+            <Interruptor
+              rotulo="Disponível para venda"
+              ligado={form.disponivel}
+              aoAlternar={() =>
+                setForm({ ...form, disponivel: !form.disponivel })
+              }
+            />
+          </Cartao>
+
+          {editando && (
+            <div className="mt-auto flex flex-col gap-2">
+              <Botao
+                variante="secundario"
+                className="h-12! text-base"
+                onClick={desativarOuReativar}
+              >
+                {editando.ativo ? "Desativar produto" : "Reativar produto"}
+              </Botao>
+              <Botao
+                variante="perigo"
+                className="h-12! text-base"
+                onClick={() =>
+                  setExcluindo({
+                    tipo: "produto",
+                    id: editando.id,
+                    nome: editando.nome,
+                  })
+                }
+              >
+                Excluir produto
+              </Botao>
+            </div>
+          )}
+        </main>
+        <footer className="border-t-2 border-bege p-4">
+          <Botao className="w-full" onClick={salvar}>
             Salvar produto
           </Botao>
-        </main>
+        </footer>
+        {modalExcluir}
       </div>
     );
   }
+
+  /* ---------- Tela: categorias ---------- */
+  if (emCategorias) {
+    return (
+      <div className="flex min-h-screen flex-col bg-creme text-marrom">
+        <Cabecalho
+          titulo="Categorias"
+          subtitulo="Grupos do cardápio"
+          aoVoltar={() => {
+            setErro("");
+            setEmCategorias(false);
+          }}
+        />
+        <main className="flex flex-1 flex-col gap-3 p-6">
+          <Aviso>{erro}</Aviso>
+
+          {categorias.length === 0 && (
+            <p className="text-sm text-suave">
+              Nenhuma categoria ainda. Crie a primeira abaixo, por exemplo
+              “Bebidas”.
+            </p>
+          )}
+
+          {categorias.map((c) => (
+            <Cartao key={c.id} className="flex items-center gap-3">
+              <div className="min-w-0 flex-1">
+                <p className="text-lg font-bold leading-tight">{c.nome}</p>
+                <p className="text-sm text-suave">
+                  {c.ativa ? "No cardápio" : "Escondida do cardápio"}
+                </p>
+              </div>
+              <Interruptor
+                rotulo={`Categoria ${c.nome} ativa`}
+                ligado={c.ativa}
+                aoAlternar={() =>
+                  chamar(() =>
+                    api(`/admin/categorias/${c.id}`, {
+                      metodo: "PATCH",
+                      corpo: { ativa: !c.ativa },
+                    }),
+                  )
+                }
+              />
+              <button
+                type="button"
+                aria-label={`Excluir categoria ${c.nome}`}
+                onClick={() =>
+                  setExcluindo({ tipo: "categoria", id: c.id, nome: c.nome })
+                }
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border-2 border-perigo bg-creme text-perigo"
+              >
+                <svg
+                  width="20"
+                  height="20"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.5"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v5M14 11v5" />
+                </svg>
+              </button>
+            </Cartao>
+          ))}
+        </main>
+        <footer className="flex items-end gap-2 border-t-2 border-bege p-4">
+          <Campo
+            rotulo="Nova categoria"
+            classeRotulo="min-w-0 flex-1"
+            placeholder="Ex.: Sobremesas"
+            value={novaCategoria}
+            onChange={(e) => setNovaCategoria(e.target.value)}
+          />
+          <Botao
+            className="h-12! shrink-0 px-5 text-base"
+            disabled={!novaCategoria.trim()}
+            onClick={criarCategoria}
+          >
+            Criar
+          </Botao>
+        </footer>
+        {modalExcluir}
+      </div>
+    );
+  }
+
+  /* ---------- Tela: lista de produtos ---------- */
+  const grupos = categorias
+    .map((c) => ({ c, itens: produtos.filter((p) => p.categoria_id === c.id) }))
+    .filter((g) => g.itens.length > 0);
 
   return (
     <div className="flex min-h-screen flex-col bg-creme text-marrom">
@@ -186,95 +397,64 @@ export default function Produtos({ aoVoltar }) {
       />
       <main className="flex flex-1 flex-col gap-3 p-6">
         <Aviso>{erro}</Aviso>
-        {categorias.map((c) => {
-          const itens = produtos.filter((p) => p.categoria_id === c.id);
-          return (
-            <section key={c.id} className="flex flex-col gap-2">
-              <Secao>
-                {c.nome}
-                {!c.ativa && " · inativa"}
-              </Secao>
-              {itens.length === 0 && (
-                <p className="text-sm text-suave">Nenhum produto.</p>
-              )}
-              {itens.map((p) => (
-                <Cartao key={p.id} className={p.ativo ? "" : "opacity-60"}>
-                  <button
-                    onClick={() => editar(p)}
-                    className="flex w-full justify-between text-left font-bold"
-                  >
-                    <span>
-                      {p.nome}
-                      {!p.ativo && " · desativado"}
-                    </span>
-                    <span>{reais(p.preco_centavos)}</span>
-                  </button>
-                  <div className="mt-2 flex gap-2">
-                    <Chip
-                      ativo={!p.disponivel}
-                      className="h-9 flex-1 text-sm"
-                      onClick={() => alternar(p, "disponivel")}
-                    >
-                      {p.disponivel ? "Marcar como acabou" : "Acabou · voltar"}
-                    </Chip>
-                    <Chip
-                      className="h-9 flex-1 text-sm"
-                      onClick={() => alternar(p, "ativo")}
-                    >
-                      {p.ativo ? "Desativar" : "Reativar"}
-                    </Chip>
-                  </div>
-                </Cartao>
-              ))}
-              <Chip
-                className="h-9 self-start text-sm"
-                onClick={() =>
-                  chamar(() =>
-                    api(`/admin/categorias/${c.id}`, {
-                      metodo: "PATCH",
-                      corpo: { ativa: !c.ativa },
-                    }),
-                  )
-                }
-              >
-                {c.ativa ? "Desativar categoria" : "Reativar categoria"}
-              </Chip>
-            </section>
-          );
-        })}
 
-        <Secao>Nova categoria</Secao>
-        <div className="flex gap-2">
-          <Campo
-            rotulo=""
-            aria-label="Nome da categoria"
-            value={novaCategoria}
-            placeholder="Ex.: Sobremesas"
-            onChange={(e) => setNovaCategoria(e.target.value)}
-          />
-          <Botao
-            variante="secundario"
-            className="h-12 self-end text-base"
-            disabled={!novaCategoria.trim()}
-            onClick={async () => {
-              const feito = await chamar(() =>
-                api("/admin/categorias", {
-                  metodo: "POST",
-                  corpo: {
-                    nome: novaCategoria.trim(),
-                    ordem: categorias.length + 1,
-                  },
-                }),
-              );
-              if (feito) setNovaCategoria("");
-            }}
-          >
-            Criar
-          </Botao>
-        </div>
+        {grupos.length === 0 && (
+          <p className="text-sm text-suave">
+            Nenhum produto cadastrado. Toque em “Novo produto” para começar.
+          </p>
+        )}
+
+        {grupos.map(({ c, itens }) => (
+          <section key={c.id} className="flex flex-col gap-2">
+            <Secao>
+              {c.nome}
+              {!c.ativa && " · escondida"}
+            </Secao>
+            {itens.map((p) => (
+              <Cartao
+                key={p.id}
+                className={`flex items-center gap-3 ${p.ativo ? "" : "opacity-60"}`}
+              >
+                <button
+                  onClick={() => editar(p)}
+                  className="min-w-0 flex-1 text-left"
+                >
+                  <span className="block text-lg font-bold leading-tight">
+                    {p.nome}
+                  </span>
+                  <span className="text-sm text-suave">
+                    {reais(p.preco_centavos)}
+                    {!p.ativo
+                      ? " · desativado"
+                      : !p.disponivel && (
+                          <b className="text-perigo"> · acabou</b>
+                        )}
+                  </span>
+                </button>
+                {p.ativo && (
+                  <Interruptor
+                    rotulo={`${p.nome} disponível`}
+                    ligado={p.disponivel}
+                    aoAlternar={() => alternar(p, "disponivel")}
+                  />
+                )}
+              </Cartao>
+            ))}
+          </section>
+        ))}
       </main>
-      <footer className="border-t-2 border-bege p-4">
-        <Botao className="w-full" onClick={novo}>
+      <footer className="flex gap-2 border-t-2 border-bege p-4">
+        <Botao
+          variante="secundario"
+          className="px-5"
+          onClick={() => {
+            setErro("");
+            setEmCategorias(true);
+          }}
+        >
+          Categorias
+        </Botao>
+        <Botao className="flex-1" onClick={novo}>
           Novo produto
         </Botao>
       </footer>

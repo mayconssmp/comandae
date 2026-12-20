@@ -34,15 +34,50 @@ export function Aviso({ tipo = "erro", children }) {
   );
 }
 
-export function Campo({ rotulo, className = "", ...props }) {
+export function Campo({
+  rotulo,
+  prefixo,
+  classeRotulo = "",
+  className = "",
+  ...props
+}) {
+  const input = (
+    <input
+      {...props}
+      className={`h-12 w-full min-w-0 rounded-xl border-2 border-marrom bg-white text-base font-semibold placeholder:font-normal placeholder:text-suave/60 ${prefixo ? "pl-11 pr-3" : "px-3"} ${className}`}
+    />
+  );
   return (
-    <label className="flex flex-col gap-1 text-sm font-bold">
+    <label className={`flex flex-col gap-1 text-sm font-bold ${classeRotulo}`}>
       {rotulo}
-      <input
-        {...props}
-        className={`h-12 rounded-xl border-2 border-marrom bg-white px-3 text-base font-semibold ${className}`}
-      />
+      {prefixo ? (
+        <span className="relative block">
+          <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-base font-bold text-suave">
+            {prefixo}
+          </span>
+          {input}
+        </span>
+      ) : (
+        input
+      )}
     </label>
+  );
+}
+
+export function Interruptor({ ligado, aoAlternar, rotulo }) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={ligado}
+      aria-label={rotulo}
+      onClick={aoAlternar}
+      className={`relative h-8 w-14 shrink-0 rounded-full border-2 border-marrom transition-colors ${ligado ? "bg-laranja" : "bg-bege"}`}
+    >
+      <span
+        className={`absolute top-0.5 h-5 w-5 rounded-full bg-marrom transition-all ${ligado ? "left-7" : "left-0.5"}`}
+      />
+    </button>
   );
 }
 

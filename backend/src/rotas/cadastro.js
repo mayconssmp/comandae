@@ -142,6 +142,28 @@ export default async function cadastrosRotas(app) {
     },
   );
 
+  app.delete(
+    "/admin/categorias/:id",
+    { ...admin, schema: { params: paramsId } },
+    async (req, reply) => {
+      try {
+        const { rowCount } = await pool.query(
+          "delete from categorias where id = $1 and estabelecimento_id = $2",
+          [req.params.id, req.usuario.estabelecimento_id],
+        );
+        if (rowCount === 0) throw erro(404, "não encontrado");
+        return reply.code(204).send();
+      } catch (e) {
+        if (e.code === "23503")
+          throw erro(
+            409,
+            "esta categoria ainda tem produtos; exclua ou mude os produtos de categoria antes",
+          );
+        throw e;
+      }
+    },
+  );
+
   app.get("/admin/produtos", admin, async (req) => {
     const { rows } = await pool.query(
       `select p.id, p.nome, p.categoria_id, c.nome as categoria, p.preco_centavos,
@@ -240,6 +262,28 @@ export default async function cadastrosRotas(app) {
         );
       } catch (e) {
         traduzir(e, "já existe um produto com esse nome");
+      }
+    },
+  );
+
+  app.delete(
+    "/admin/produtos/:id",
+    { ...admin, schema: { params: paramsId } },
+    async (req, reply) => {
+      try {
+        const { rowCount } = await pool.query(
+          "delete from produtos where id = $1 and estabelecimento_id = $2",
+          [req.params.id, req.usuario.estabelecimento_id],
+        );
+        if (rowCount === 0) throw erro(404, "não encontrado");
+        return reply.code(204).send();
+      } catch (e) {
+        if (e.code === "23503")
+          throw erro(
+            409,
+            "este produto já foi vendido e não pode ser excluído; desative-o",
+          );
+        throw e;
       }
     },
   );
