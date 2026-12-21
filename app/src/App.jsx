@@ -9,15 +9,26 @@ import Caixa from "./telas/Caixa";
 import Produtos from "./telas/Produtos";
 import Funcionarios from "./telas/Funcionarios";
 import VendaRapida from "./telas/VendaRapida";
+import Painel from "./telas/Painel";
+import CurvaABC from "./telas/CurvaABC";
 import { api, lerSessao, limparSessao } from "./api";
 import { lerLoja, limparLoja } from "./loja";
 
-const SO_ADMIN = ["inicio", "caixa", "produtos", "funcionarios", "fechar"];
+const SO_ADMIN = [
+  "inicio",
+  "caixa",
+  "painel",
+  "abc",
+  "produtos",
+  "funcionarios",
+  "fechar",
+];
 
 export default function App() {
   const [loja, setLoja] = useState(lerLoja);
   const [sessao, setSessao] = useState(lerSessao);
   const [tela, setTela] = useState({ nome: "inicio" });
+  const [periodoPainel, setPeriodoPainel] = useState("hoje");
 
   async function sair() {
     await api("/logout", { metodo: "POST" }).catch(() => {});
@@ -76,6 +87,27 @@ export default function App() {
   }
 
   if (nome === "caixa") return <Caixa aoVoltar={casa} />;
+
+  if (nome === "painel") {
+    return (
+      <Painel
+        periodo={periodoPainel}
+        aoMudarPeriodo={setPeriodoPainel}
+        aoAbrirAbc={() => setTela({ nome: "abc" })}
+        aoVoltar={casa}
+      />
+    );
+  }
+
+  if (nome === "abc") {
+    return (
+      <CurvaABC
+        periodo={periodoPainel}
+        aoVoltar={() => setTela({ nome: "painel" })}
+      />
+    );
+  }
+
   if (nome === "produtos") return <Produtos aoVoltar={casa} />;
 
   if (nome === "funcionarios") {
