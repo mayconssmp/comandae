@@ -3,6 +3,7 @@ import { Botao } from "../componentes/ui";
 
 const ITENS = [
   ["comandas", "Comandas", "Atender e lançar itens", true],
+  ["venda", "Venda rápida", "Balcão, pago na hora", true],
   ["caixa", "Caixa", "Abrir, resumo e fechar", true],
   ["produtos", "Produtos", "Cardápio e preços", false],
   ["funcionarios", "Funcionários", "Acessos e PINs", false],

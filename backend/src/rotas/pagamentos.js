@@ -64,6 +64,34 @@ const corpoEstorno = {
   },
   additionalProperties: false,
 };
+const corpoVenda = {
+  type: "object",
+  required: ["itens", "pagamentos"],
+  properties: {
+    itens: {
+      type: "array",
+      minItems: 1,
+      maxItems: 30,
+      items: {
+        type: "object",
+        required: ["produto_id", "quantidade"],
+        properties: {
+          produto_id: { type: "integer", minimum: 1 },
+          quantidade: { type: "integer", minimum: 1, maximum: 99 },
+        },
+        additionalProperties: false,
+      },
+    },
+    desconto_centavos: desconto,
+    pagamentos: {
+      type: "array",
+      minItems: 1,
+      maxItems: 8,
+      items: itemPagamento,
+    },
+  },
+  additionalProperties: false,
+};
 
 async function processar(
   client,
@@ -185,8 +213,126 @@ async function transacao(fn) {
   }
 }
 
+async function gravarPagamentos(client, u, comandaId, caixaId, pagamentos) {
+  let trocoTotal = 0;
+  for (const p of pagamentos) {
+    let recebido = null;
+    let troco = 0;
+    if (p.metodo === "DINHEIRO") {
+      recebido = p.valor_recebido_centavos ?? p.valor_centavos;
+      if (recebido < p.valor_centavos) {
+        throw erro(400, "valor recebido menor que o valor pago");
+      }
+      troco = recebido - p.valor_centavos;
+    } else if (p.valor_recebido_centavos !== undefined) {
+      throw erro(400, "valor recebido só se aplica a dinheiro");
+    }
+    trocoTotal += troco;
+    await client.query(
+      `insert into pagamentos
+         (estabelecimento_id, comanda_id, caixa_id, metodo, valor_centavos,
+          valor_recebido_centavos, troco_centavos, registrado_por)
+       values ($1, $2, $3, $4, $5, $6, $7, $8)`,
+      [
+        u.estabelecimento_id,
+        comandaId,
+        caixaId,
+        p.metodo,
+        p.valor_centavos,
+        recebido,
+        troco,
+        u.id,
+      ],
+    );
+  }
+  return trocoTotal;
+}
+
 export default async function pagamentosRotas(app) {
   const admin = { preHandler: [app.autenticar, exigirAdmin] };
+
+  app.post(
+    "/venda-rapida",
+    { ...admin, schema: { body: corpoVenda } },
+    async (req) => {
+      const u = req.usuario;
+      const { itens, pagamentos, desconto_centavos = 0 } = req.body;
+      return transacao(async (c) => {
+        const {
+          rows: [caixa],
+        } = await c.query(
+          "select id from caixas where estabelecimento_id = $1 and fechado_em is null",
+          [u.estabelecimento_id],
+        );
+        if (!caixa) throw erro(409, "abra o caixa antes de vender");
+
+        const ids = [...new Set(itens.map((i) => i.produto_id))];
+        const { rows: produtos } = await c.query(
+          `select id, preco_centavos from produtos
+           where estabelecimento_id = $1 and id = any($2::bigint[])
+             and ativo and disponivel`,
+          [u.estabelecimento_id, ids],
+        );
+        if (produtos.length !== ids.length) {
+          throw erro(404, "produto não encontrado ou indisponível");
+        }
+        const preco = new Map(
+          produtos.map((p) => [Number(p.id), p.preco_centavos]),
+        );
+
+        const subtotal = itens.reduce(
+          (s, i) => s + i.quantidade * preco.get(i.produto_id),
+          0,
+        );
+        if (desconto_centavos > subtotal)
+          throw erro(400, "desconto maior que o subtotal");
+        const total = subtotal - desconto_centavos;
+        const soma = pagamentos.reduce((s, p) => s + p.valor_centavos, 0);
+        if (soma !== total)
+          throw erro(400, `os pagamentos somam ${soma} e o total é ${total}`);
+
+        const {
+          rows: [comanda],
+        } = await c.query(
+          `insert into comandas
+             (estabelecimento_id, identificador, tipo, status, aberta_por,
+              caixa_id, desconto_centavos, total_centavos, fechada_em)
+           values ($1, 'Venda rápida', 'AVULSO', 'FECHADA', $2, $3, $4, $5, now())
+           returning id`,
+          [u.estabelecimento_id, u.id, caixa.id, desconto_centavos, total],
+        );
+        for (const i of itens) {
+          await c.query(
+            `insert into itens_comanda
+               (estabelecimento_id, comanda_id, produto_id, quantidade,
+                preco_unitario_centavos, lancado_por)
+             values ($1, $2, $3, $4, $5, $6)`,
+            [
+              u.estabelecimento_id,
+              comanda.id,
+              i.produto_id,
+              i.quantidade,
+              preco.get(i.produto_id),
+              u.id,
+            ],
+          );
+        }
+        const troco = await gravarPagamentos(
+          c,
+          u,
+          comanda.id,
+          caixa.id,
+          pagamentos,
+        );
+        return {
+          ok: true,
+          comanda_id: comanda.id,
+          total_centavos: total,
+          troco_centavos: troco,
+        };
+      });
+    },
+  );
 
   app.post(
     "/comandas/:id/pagamentos",
