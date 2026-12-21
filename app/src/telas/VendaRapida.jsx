@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { api } from "../api";
 import { reais, paraCentavos } from "../formatar";
 import Cabecalho from "../componentes/Cabecalho";
-import { Botao, Aviso, Campo, Chip } from "../componentes/ui";
+import { Aviso, Botao, Campo, Chip } from "../componentes/ui";
 
 const METODOS = [
   ["PIX", "PIX"],
@@ -11,15 +11,16 @@ const METODOS = [
   ["CREDITO", "Crédito"],
 ];
 
+const NOTAS = [500, 1000, 2000, 5000, 10000, 20000];
+
 export default function VendaRapida({ aoVoltar }) {
   const [produtos, setProdutos] = useState([]);
   const [categoria, setCategoria] = useState(null);
   const [carrinho, setCarrinho] = useState({});
-  const [pagando, setPagando] = useState(false);
-  const [metodo, setMetodo] = useState("PIX");
-  const [recebido, setRecebido] = useState("");
+  const [dinheiro, setDinheiro] = useState(false);
+  const [outro, setOutro] = useState("");
+  const [ultima, setUltima] = useState(null);
   const [erro, setErro] = useState("");
-  const [resultado, setResultado] = useState(null);
   const [enviando, setEnviando] = useState(false);
 
   useEffect(() => {
@@ -37,13 +38,11 @@ export default function VendaRapida({ aoVoltar }) {
     (s, p) => s + carrinho[p.id] * p.preco_centavos,
     0,
   );
-  const recebidoC = recebido.trim() ? paraCentavos(recebido) : total;
-  const troco =
-    metodo === "DINHEIRO" && recebidoC !== null
-      ? Math.max(0, recebidoC - total)
-      : 0;
+  const notas = NOTAS.filter((v) => v > total).slice(0, 3);
 
   function mudar(p, delta) {
+    setUltima(null);
+    setErro("");
     setCarrinho((c) => {
       const n = Math.min(99, (c[p.id] ?? 0) + delta);
       const novo = { ...c };
@@ -53,16 +52,14 @@ export default function VendaRapida({ aoVoltar }) {
     });
   }
 
-  function nova() {
+  function limpar() {
     setCarrinho({});
-    setPagando(false);
-    setRecebido("");
-    setMetodo("PIX");
-    setResultado(null);
-    setErro("");
+    setDinheiro(false);
+    setOutro("");
   }
 
-  async function concluir() {
+  async function finalizar(metodo, recebidoC) {
+    if (enviando || total === 0) return;
     setErro("");
     const pagamento = { metodo, valor_centavos: total };
     if (metodo === "DINHEIRO") {
@@ -73,18 +70,18 @@ export default function VendaRapida({ aoVoltar }) {
     }
     setEnviando(true);
     try {
-      setResultado(
-        await api("/venda-rapida", {
-          metodo: "POST",
-          corpo: {
-            itens: linhas.map((p) => ({
-              produto_id: Number(p.id),
-              quantidade: carrinho[p.id],
-            })),
-            pagamentos: [pagamento],
-          },
-        }),
-      );
+      const resp = await api("/venda-rapida", {
+        metodo: "POST",
+        corpo: {
+          itens: linhas.map((p) => ({
+            produto_id: Number(p.id),
+            quantidade: carrinho[p.id],
+          })),
+          pagamentos: [pagamento],
+        },
+      });
+      setUltima(resp);
+      limpar();
     } catch (e) {
       setErro(e.message);
     } finally {
@@ -92,46 +89,23 @@ export default function VendaRapida({ aoVoltar }) {
     }
   }
 
-  if (resultado) {
-    return (
-      <div className="flex min-h-screen flex-col bg-creme text-marrom">
-        <Cabecalho
-          titulo="Venda concluída"
-          subtitulo={reais(resultado.total_centavos)}
-        />
-        <main className="flex flex-1 flex-col gap-3 p-6">
-          <Aviso tipo="ok">Venda registrada no caixa.</Aviso>
-          {resultado.troco_centavos > 0 && (
-            <p className="text-2xl font-bold">
-              Troco: {reais(resultado.troco_centavos)}
-            </p>
-          )}
-        </main>
-        <footer className="sticky bottom-0 flex flex-col gap-2 border-t-2 border-bege bg-creme p-4">
-          <Botao className="w-full" onClick={nova}>
-            Nova venda
-          </Botao>
-          <Botao
-            variante="secundario"
-            className="h-12 w-full text-base"
-            onClick={aoVoltar}
-          >
-            Voltar ao início
-          </Botao>
-        </footer>
-      </div>
-    );
-  }
-
   return (
     <div className="flex min-h-screen flex-col bg-creme text-marrom">
       <Cabecalho
         titulo="Venda rápida"
-        subtitulo="Balcão, pago na hora"
+        subtitulo="Toque nos produtos e escolha como paga"
         aoVoltar={aoVoltar}
       />
 
       <main className="flex flex-1 flex-col gap-3 p-6">
+        {ultima && (
+          <Aviso tipo="ok">
+            Venda de {reais(ultima.total_centavos)} registrada
+            {ultima.troco_centavos > 0 &&
+              ` · TROCO ${reais(ultima.troco_centavos)}`}
+          </Aviso>
+        )}
+
         <div className="flex gap-2 overflow-x-auto">
           {categorias.map((c) => (
             <Chip
@@ -143,106 +117,132 @@ export default function VendaRapida({ aoVoltar }) {
             </Chip>
           ))}
         </div>
+
         {produtos
           .filter((p) => p.categoria === categoria)
-          .map((p) => (
-            <div
-              key={p.id}
-              className="flex items-center justify-between rounded-2xl border border-borda bg-bege p-3"
-            >
-              <div>
-                <p className="font-bold">
-                  {p.nome}
-                  {!p.disponivel && " · Acabou"}
-                </p>
-                <p className="text-sm">{reais(p.preco_centavos)}</p>
-              </div>
-              {carrinho[p.id] ? (
-                <div className="flex items-center gap-3">
-                  <Chip
-                    className="h-11 w-11 px-0"
-                    onClick={() => mudar(p, -1)}
-                    aria-label="Diminuir"
-                  >
-                    −
-                  </Chip>
-                  <span className="w-6 text-center text-lg font-bold">
-                    {carrinho[p.id]}
-                  </span>
-                  <Chip
-                    className="h-11 w-11 px-0"
-                    onClick={() => mudar(p, 1)}
-                    aria-label="Aumentar"
-                  >
-                    +
-                  </Chip>
-                </div>
-              ) : (
-                <Chip
-                  disabled={!p.disponivel}
-                  className="h-11 w-11 px-0"
+          .map((p) => {
+            const qtd = carrinho[p.id] ?? 0;
+            return (
+              <div key={p.id} className="flex items-stretch gap-2">
+                <button
                   onClick={() => mudar(p, 1)}
-                  aria-label="Adicionar"
+                  disabled={!p.disponivel}
+                  className={`flex flex-1 items-center justify-between rounded-2xl border p-4 text-left disabled:opacity-50 ${
+                    qtd > 0
+                      ? "border-laranja-escuro bg-laranja"
+                      : "border-borda bg-bege"
+                  }`}
                 >
-                  +
-                </Chip>
-              )}
-            </div>
-          ))}
+                  <span className="font-bold">
+                    {p.nome}
+                    {!p.disponivel && " · Acabou"}
+                  </span>
+                  <span className="font-bold">{reais(p.preco_centavos)}</span>
+                </button>
+                {qtd > 0 && (
+                  <div className="flex items-center gap-2">
+                    <span className="min-w-8 text-center text-xl font-bold">
+                      {qtd}
+                    </span>
+                    <Chip
+                      className="h-12 w-12 px-0"
+                      aria-label="Diminuir"
+                      onClick={() => mudar(p, -1)}
+                    >
+                      −
+                    </Chip>
+                  </div>
+                )}
+              </div>
+            );
+          })}
       </main>
 
       <footer className="sticky bottom-0 flex flex-col gap-2 border-t-2 border-bege bg-creme p-4">
         <Aviso>{erro}</Aviso>
-        {pagando && (
+
+        {total === 0 ? (
+          <p className="py-2 text-center text-sm">
+            Toque nos produtos para começar a venda.
+          </p>
+        ) : (
           <>
-            <div className="grid grid-cols-4 gap-2">
-              {METODOS.map(([k, nome]) => (
-                <Chip
-                  key={k}
-                  ativo={metodo === k}
-                  className="px-0 text-sm"
-                  onClick={() => setMetodo(k)}
-                >
-                  {nome}
-                </Chip>
-              ))}
+            <div className="flex items-end justify-between">
+              <div>
+                <p className="text-sm">Total</p>
+                <p className="text-3xl font-bold">{reais(total)}</p>
+              </div>
+              <button onClick={limpar} className="text-sm font-bold underline">
+                Limpar
+              </button>
             </div>
-            {metodo === "DINHEIRO" && (
+
+            {!dinheiro ? (
+              <div className="grid grid-cols-4 gap-2">
+                {METODOS.map(([k, nome]) => (
+                  <Botao
+                    key={k}
+                    disabled={enviando}
+                    className="h-14 px-0 text-base"
+                    variante={k === "PIX" ? "primario" : "secundario"}
+                    onClick={() =>
+                      k === "DINHEIRO" ? setDinheiro(true) : finalizar(k)
+                    }
+                  >
+                    {nome}
+                  </Botao>
+                ))}
+              </div>
+            ) : (
               <>
-                <Campo
-                  rotulo="Recebido em dinheiro"
-                  inputMode="decimal"
-                  value={recebido}
-                  placeholder={`vazio = ${reais(total)}`}
-                  onChange={(e) => setRecebido(e.target.value)}
-                />
-                {troco > 0 && (
-                  <p className="font-bold">Troco: {reais(troco)}</p>
-                )}
+                <p className="text-sm font-bold">
+                  Dinheiro: quanto o cliente deu?
+                </p>
+                <div className="grid grid-cols-4 gap-2">
+                  <Botao
+                    disabled={enviando}
+                    className="h-14 px-0 text-base"
+                    onClick={() => finalizar("DINHEIRO", total)}
+                  >
+                    Exato
+                  </Botao>
+                  {notas.map((v) => (
+                    <Botao
+                      key={v}
+                      disabled={enviando}
+                      variante="secundario"
+                      className="h-14 px-0 text-base"
+                      onClick={() => finalizar("DINHEIRO", v)}
+                    >
+                      {reais(v).replace(",00", "")}
+                    </Botao>
+                  ))}
+                </div>
+                <div className="flex items-end gap-2">
+                  <Campo
+                    rotulo="Outro valor"
+                    inputMode="decimal"
+                    value={outro}
+                    onChange={(e) => setOutro(e.target.value)}
+                  />
+                  <Botao
+                    variante="secundario"
+                    className="h-12 px-4 text-base"
+                    disabled={enviando || !outro.trim()}
+                    onClick={() => finalizar("DINHEIRO", paraCentavos(outro))}
+                  >
+                    OK
+                  </Botao>
+                </div>
+                <button
+                  onClick={() => setDinheiro(false)}
+                  className="self-start text-sm font-bold underline"
+                >
+                  Voltar
+                </button>
               </>
             )}
-            <div className="flex gap-2">
-              <Botao
-                variante="secundario"
-                className="flex-1"
-                onClick={() => setPagando(false)}
-              >
-                Voltar
-              </Botao>
-              <Botao className="flex-1" disabled={enviando} onClick={concluir}>
-                Concluir
-              </Botao>
-            </div>
           </>
-        )}
-        {!pagando && (
-          <Botao
-            className="w-full"
-            disabled={total === 0}
-            onClick={() => setPagando(true)}
-          >
-            Cobrar {reais(total)}
-          </Botao>
         )}
       </footer>
     </div>
