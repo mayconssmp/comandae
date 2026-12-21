@@ -5,8 +5,10 @@ const ITENS = [
   ["comandas", "Comandas", "Atender e lançar itens", true],
   ["venda", "Venda rápida", "Balcão, pago na hora", true],
   ["caixa", "Caixa", "Abrir, resumo e fechar", true],
+  ["painel", "Painel", "Vendas, picos e curva ABC", false],
   ["produtos", "Produtos", "Cardápio e preços", false],
   ["funcionarios", "Funcionários", "Acessos e PINs", false],
+  ["painel", "Painel", "Vendas, picos e curva ABC", false],
 ];
 
 export default function Inicio({ usuario, loja, aoIr, aoSair }) {
