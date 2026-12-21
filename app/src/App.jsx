@@ -8,6 +8,7 @@ import FecharConta from "./telas/FecharConta";
 import Caixa from "./telas/Caixa";
 import Produtos from "./telas/Produtos";
 import Funcionarios from "./telas/Funcionarios";
+import VendaRapida from "./telas/VendaRapida";
 import { api, lerSessao, limparSessao } from "./api";
 import { lerLoja, limparLoja } from "./loja";
 
@@ -28,6 +29,7 @@ export default function App() {
   }
 
   if (!loja) return <TelaLoja aoEscolher={setLoja} />;
+
   if (!sessao) {
     return (
       <Login
@@ -44,8 +46,13 @@ export default function App() {
   const usuario = sessao.usuario;
   const admin = usuario.nivel_acesso === "ADMIN";
   const nome = !admin && SO_ADMIN.includes(tela.nome) ? "comandas" : tela.nome;
+
   const casa = () => setTela({ nome: admin ? "inicio" : "comandas" });
   const lista = () => setTela({ nome: "comandas" });
+
+  if (nome === "venda") {
+    return <VendaRapida aoVoltar={casa} />;
+  }
 
   if (nome === "comanda") {
     return (
@@ -57,6 +64,7 @@ export default function App() {
       />
     );
   }
+
   if (nome === "fechar") {
     return (
       <FecharConta
@@ -66,10 +74,14 @@ export default function App() {
       />
     );
   }
+
   if (nome === "caixa") return <Caixa aoVoltar={casa} />;
   if (nome === "produtos") return <Produtos aoVoltar={casa} />;
-  if (nome === "funcionarios")
+
+  if (nome === "funcionarios") {
     return <Funcionarios usuario={usuario} aoVoltar={casa} />;
+  }
+
   if (nome === "inicio") {
     return (
       <Inicio
@@ -80,6 +92,7 @@ export default function App() {
       />
     );
   }
+
   return (
     <Comandas
       usuario={usuario}
