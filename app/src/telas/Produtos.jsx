@@ -39,9 +39,25 @@ export default function Produtos({ aoVoltar }) {
     }
   }, []);
 
+  // Carregamento inicial sem chamar setState diretamente no efeito.
   useEffect(() => {
-    ler();
-  }, [ler]);
+    let ativo = true;
+
+    Promise.all([api("/admin/produtos"), api("/admin/categorias")])
+      .then(([p, c]) => {
+        if (!ativo) return;
+
+        setProdutos(p);
+        setCategorias(c);
+      })
+      .catch((e) => {
+        if (ativo) setErro(e.message);
+      });
+
+    return () => {
+      ativo = false;
+    };
+  }, []);
 
   async function chamar(fn) {
     setErro("");

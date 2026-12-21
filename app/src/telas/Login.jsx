@@ -27,7 +27,7 @@ export default function Login({ loja, aoEntrar, aoTrocarLoja }) {
     api(`/estabelecimentos/${loja.id}/usuarios`)
       .then(setUsuarios)
       .catch(() => setErro("sem conexão com a API"));
-  }, []);
+  }, [loja.id]);
 
   async function entrar() {
     if (!escolhido || pin.length < 4 || enviando) return;
@@ -91,10 +91,18 @@ export default function Login({ loja, aoEntrar, aoTrocarLoja }) {
                 {u.nome}
               </button>
             ))}
+
+            <button
+              onClick={aoTrocarLoja}
+              className="mt-2 text-sm font-bold underline"
+            >
+              Trocar loja
+            </button>
           </div>
         ) : (
           <>
             <p className="text-center text-lg font-bold">Digite seu PIN</p>
+
             <div className="flex justify-center gap-3">
               {Array.from({ length: Math.max(4, pin.length) }, (_, i) => (
                 <span
@@ -105,6 +113,7 @@ export default function Login({ loja, aoEntrar, aoTrocarLoja }) {
                 />
               ))}
             </div>
+
             <div className="grid grid-cols-3 gap-3">
               {TECLAS.map((t) => (
                 <button
@@ -121,6 +130,7 @@ export default function Login({ loja, aoEntrar, aoTrocarLoja }) {
                 </button>
               ))}
             </div>
+
             <button
               onClick={trocar}
               className="mt-2 text-sm font-bold underline"
