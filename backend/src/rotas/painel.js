@@ -1,11 +1,8 @@
 import { pool } from "../db.js";
 import { exigirAdmin } from "../autenticacao.js";
 
-// Fuso usado para decidir o que é "hoje" e em que hora cada venda caiu.
-// Para outro fuso, defina FUSO_HORARIO no ambiente (ex.: America/Manaus).
 const FUSO = process.env.FUSO_HORARIO ?? "America/Sao_Paulo";
 
-// Quantos dias cada período cobre, contando hoje.
 const DIAS = { hoje: 1, semana: 7, mes: 30 };
 
 const FORMAS = ["PIX", "DINHEIRO", "DEBITO", "CREDITO"];
@@ -20,15 +17,15 @@ const querystring = {
 
 const arredondar = (n) => Math.round(n * 10) / 10;
 
-// A: produtos que juntos fazem até 80% do faturamento dos itens.
-// B: até 95%. C: o restante. O produto mais vendido é sempre A.
 function curvaAbc(linhas) {
   const total = linhas.reduce((s, l) => s + l.centavos, 0);
   let acumulado = 0;
+
   return linhas.map((l, i) => {
     acumulado += l.centavos;
     const fracao = total > 0 ? acumulado / total : 1;
     const classe = i === 0 || fracao <= 0.8 ? "A" : fracao <= 0.95 ? "B" : "C";
+
     return {
       produto_id: Number(l.produto_id),
       nome: l.nome,
@@ -52,7 +49,6 @@ export default async function painelRotas(app) {
       const { estabelecimento_id } = req.usuario;
       const periodo = req.query.periodo ?? "hoje";
 
-      // Meia-noite (no fuso da loja) do primeiro dia do período.
       const {
         rows: [{ inicio }],
       } = await pool.query(
@@ -65,7 +61,7 @@ export default async function painelRotas(app) {
                         and c.status = 'FECHADA'
                         and c.fechada_em >= $2`;
 
-      const [totais, formas, horas, produtos] = await Promise.all([
+      const consultas = [
         pool.query(
           `select count(*)::int as comandas,
                   coalesce(sum(c.total_centavos), 0)::int as faturamento
@@ -73,6 +69,7 @@ export default async function painelRotas(app) {
            where ${fechadas}`,
           [estabelecimento_id, inicio],
         ),
+
         pool.query(
           `select p.metodo, sum(p.valor_centavos)::int as total
            from pagamentos p
@@ -83,15 +80,67 @@ export default async function painelRotas(app) {
            group by p.metodo`,
           [estabelecimento_id, inicio],
         ),
-        pool.query(
-          `select extract(hour from c.fechada_em at time zone $3)::int as hora,
-                  count(*)::int as comandas
-           from comandas c
-           where ${fechadas}
-           group by 1
-           order by 1`,
-          [estabelecimento_id, inicio, FUSO],
-        ),
+
+        periodo === "hoje"
+          ? pool.query(
+              `select extract(hour from c.fechada_em at time zone $3)::int as hora,
+                      count(*)::int as comandas
+               from comandas c
+               where ${fechadas}
+               group by 1
+               order by 1`,
+              [estabelecimento_id, inicio, FUSO],
+            )
+          : Promise.resolve({ rows: [] }),
+
+        periodo === "semana"
+          ? pool.query(
+              `with calendario as (
+                 select generate_series(
+                   (now() at time zone $3)::date - 6,
+                   (now() at time zone $3)::date,
+                   interval '1 day'
+                 )::date as data
+               ),
+               movimento as (
+                 select (c.fechada_em at time zone $3)::date as data,
+                        count(*)::int as comandas
+                 from comandas c
+                 where ${fechadas}
+                 group by 1
+               )
+               select extract(isodow from cal.data)::int as dia,
+                      coalesce(m.comandas, 0)::int as comandas
+               from calendario cal
+               left join movimento m on m.data = cal.data
+               order by dia`,
+              [estabelecimento_id, inicio, FUSO],
+            )
+          : periodo === "mes"
+            ? pool.query(
+                `with calendario as (
+                   select generate_series(
+                     (now() at time zone $3)::date - 29,
+                     (now() at time zone $3)::date,
+                     interval '1 day'
+                   )::date as data
+                 ),
+                 movimento as (
+                   select (c.fechada_em at time zone $3)::date as data,
+                          count(*)::int as comandas
+                   from comandas c
+                   where ${fechadas}
+                   group by 1
+                 )
+                 select to_char(cal.data, 'DD/MM') as data,
+                        coalesce(m.comandas, 0)::int as comandas
+                 from calendario cal
+                 left join movimento m on m.data = cal.data
+                 order by cal.data`,
+                [estabelecimento_id, inicio, FUSO],
+              )
+            : Promise.resolve({ rows: [] }),
+
         pool.query(
           `select pr.id as produto_id, pr.nome,
                   sum(i.quantidade)::int as quantidade,
@@ -108,12 +157,17 @@ export default async function painelRotas(app) {
            order by centavos desc, pr.nome`,
           [estabelecimento_id, inicio],
         ),
-      ]);
+      ];
+
+      const [totais, formas, horas, dias, produtos] =
+        await Promise.all(consultas);
 
       const { comandas, faturamento } = totais.rows[0];
 
       const por_forma = Object.fromEntries(FORMAS.map((f) => [f, 0]));
-      for (const r of formas.rows) por_forma[r.metodo] = r.total;
+      for (const r of formas.rows) {
+        por_forma[r.metodo] = r.total;
+      }
 
       return {
         periodo,
@@ -125,6 +179,7 @@ export default async function painelRotas(app) {
           comandas > 0 ? Math.round(faturamento / comandas) : 0,
         por_forma,
         por_hora: horas.rows,
+        por_dia: dias.rows,
         abc: curvaAbc(produtos.rows),
       };
     },
