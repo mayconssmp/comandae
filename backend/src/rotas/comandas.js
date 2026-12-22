@@ -1,4 +1,5 @@
 import { pool } from "../db.js";
+import { registrarAtividade } from "../auditoria.js";
 
 const paramsId = {
   type: "object",
@@ -55,6 +56,26 @@ const corpoCancelar = {
   additionalProperties: false,
 };
 
+// Executa uma operação e seu histórico na mesma transação.
+async function transacao(fn) {
+  const client = await pool.connect();
+
+  try {
+    await client.query("begin");
+
+    const resultado = await fn(client);
+
+    await client.query("commit");
+
+    return resultado;
+  } catch (erro) {
+    await client.query("rollback");
+    throw erro;
+  } finally {
+    client.release();
+  }
+}
+
 export default async function comandasRotas(app) {
   const protegida = { preHandler: app.autenticar };
 
@@ -64,22 +85,35 @@ export default async function comandasRotas(app) {
     { ...protegida, schema: { body: corpoComanda } },
     async (req, reply) => {
       const { tipo, identificador } = req.body;
+      const u = req.usuario;
 
       try {
-        const { rows } = await pool.query(
-          `insert into comandas
-             (estabelecimento_id, identificador, tipo, aberta_por)
-           values ($1, $2, $3, $4)
-           returning id, identificador, tipo, status, aberta_em`,
-          [
-            req.usuario.estabelecimento_id,
-            identificador.trim(),
-            tipo,
-            req.usuario.id,
-          ],
-        );
+        const comanda = await transacao(async (client) => {
+          const { rows } = await client.query(
+            `insert into comandas
+               (estabelecimento_id, identificador, tipo, aberta_por)
+             values ($1, $2, $3, $4)
+             returning id, identificador, tipo, status, aberta_em`,
+            [u.estabelecimento_id, identificador.trim(), tipo, u.id],
+          );
 
-        return reply.code(201).send(rows[0]);
+          const criada = rows[0];
+
+          await registrarAtividade(client, u, {
+            acao: "COMANDA_ABERTA",
+            descricao: `Abriu a comanda ${criada.identificador}`,
+            entidade: "COMANDA",
+            entidadeId: criada.id,
+            dados: {
+              tipo: criada.tipo,
+              identificador: criada.identificador,
+            },
+          });
+
+          return criada;
+        });
+
+        return reply.code(201).send(comanda);
       } catch (erro) {
         if (erro.code === "23505") {
           return reply.code(409).send({
@@ -193,7 +227,6 @@ export default async function comandasRotas(app) {
         [estabelecimento_id, comanda.id],
       );
 
-      // Subtotal dos itens ativos
       const total_centavos = itens
         .filter((i) => i.status === "ATIVO")
         .reduce(
@@ -202,7 +235,6 @@ export default async function comandasRotas(app) {
           0,
         );
 
-      // Buscar pagamentos não estornados
       const { rows: pagamentos } = await pool.query(
         `select id, metodo, valor_centavos,
                 troco_centavos, registrado_em
@@ -214,7 +246,6 @@ export default async function comandasRotas(app) {
         [estabelecimento_id, comanda.id],
       );
 
-      // Calcular valores
       const pago_centavos = pagamentos.reduce(
         (soma, p) => soma + Number(p.valor_centavos),
         0,
@@ -245,43 +276,90 @@ export default async function comandasRotas(app) {
     { ...protegida, schema: { params: paramsId, body: corpoItem } },
     async (req, reply) => {
       const { produto_id, quantidade, observacao } = req.body;
+      const u = req.usuario;
 
-      const { rows } = await pool.query(
-        `insert into itens_comanda
-           (estabelecimento_id, comanda_id, produto_id,
-            quantidade, preco_unitario_centavos,
-            observacao, lancado_por)
-         select c.estabelecimento_id, c.id, p.id, $3::int,
-                p.preco_centavos, $4::text, $5::bigint
-         from comandas c
-         join produtos p
-           on p.estabelecimento_id = c.estabelecimento_id
-          and p.id = $2
-         where c.id = $1
-           and c.estabelecimento_id = $6
-           and c.status = 'ABERTA'
-           and p.ativo
-           and p.disponivel
-         returning id, produto_id, quantidade,
-                   preco_unitario_centavos,
-                   observacao, lancado_em`,
-        [
-          req.params.id,
-          produto_id,
-          quantidade,
-          observacao?.trim() || null,
-          req.usuario.id,
-          req.usuario.estabelecimento_id,
-        ],
-      );
+      const item = await transacao(async (client) => {
+        // Bloqueia a comanda para evitar alterações simultâneas.
+        const { rows: comandas } = await client.query(
+          `select id, identificador
+           from comandas
+           where id = $1
+             and estabelecimento_id = $2
+             and status = 'ABERTA'
+           for update`,
+          [req.params.id, u.estabelecimento_id],
+        );
 
-      if (rows.length === 0) {
+        if (comandas.length === 0) {
+          return null;
+        }
+
+        const comanda = comandas[0];
+
+        const { rows: produtos } = await client.query(
+          `select id, nome, preco_centavos
+           from produtos
+           where id = $1
+             and estabelecimento_id = $2
+             and ativo
+             and disponivel`,
+          [produto_id, u.estabelecimento_id],
+        );
+
+        if (produtos.length === 0) {
+          return null;
+        }
+
+        const produto = produtos[0];
+
+        const { rows } = await client.query(
+          `insert into itens_comanda
+             (estabelecimento_id, comanda_id, produto_id,
+              quantidade, preco_unitario_centavos,
+              observacao, lancado_por)
+           values ($1, $2, $3, $4, $5, $6, $7)
+           returning id, produto_id, quantidade,
+                     preco_unitario_centavos,
+                     observacao, lancado_em`,
+          [
+            u.estabelecimento_id,
+            comanda.id,
+            produto.id,
+            quantidade,
+            produto.preco_centavos,
+            observacao?.trim() || null,
+            u.id,
+          ],
+        );
+
+        const criado = rows[0];
+
+        await registrarAtividade(client, u, {
+          acao: "ITEM_ADICIONADO",
+          descricao: `Adicionou ${quantidade}x ${produto.nome} à comanda ${comanda.identificador}`,
+          entidade: "ITEM_COMANDA",
+          entidadeId: criado.id,
+          dados: {
+            comanda_id: comanda.id,
+            comanda_identificador: comanda.identificador,
+            produto_id: produto.id,
+            produto_nome: produto.nome,
+            quantidade,
+            preco_unitario_centavos: produto.preco_centavos,
+            observacao: criado.observacao,
+          },
+        });
+
+        return criado;
+      });
+
+      if (!item) {
         return reply.code(404).send({
           erro: "comanda aberta ou produto disponível não encontrado",
         });
       }
 
-      return reply.code(201).send(rows[0]);
+      return reply.code(201).send(item);
     },
   );
 
@@ -298,50 +376,104 @@ export default async function comandasRotas(app) {
     async (req, reply) => {
       const u = req.usuario;
 
-      const { rows } = await pool.query(
-        `update itens_comanda i
-         set status = 'CANCELADO',
-             cancelado_por = $4,
-             cancelado_em = now(),
-             motivo_cancelamento = $5
-         from comandas c
-         where i.id = $2
-           and i.comanda_id = $1
-           and i.estabelecimento_id = $3
-           and c.estabelecimento_id = i.estabelecimento_id
-           and c.id = i.comanda_id
-           and c.status = 'ABERTA'
-           and i.status = 'ATIVO'
-           and ($6 or i.lancado_por = $4)
-           and (
-             select coalesce(sum(p.valor_centavos), 0)
-             from pagamentos p
-             where p.estabelecimento_id = i.estabelecimento_id
-               and p.comanda_id = i.comanda_id
-               and p.estornado_em is null
-           ) <= (
-             select coalesce(
-               sum(x.quantidade * x.preco_unitario_centavos),
-               0
-             )
-             from itens_comanda x
-             where x.estabelecimento_id = i.estabelecimento_id
-               and x.comanda_id = i.comanda_id
-               and x.status = 'ATIVO'
-               and x.id <> i.id
-           ) - coalesce(c.desconto_centavos, 0)
-         returning i.id`,
-        [
-          req.params.id,
-          req.params.itemId,
-          u.estabelecimento_id,
-          u.id,
-          req.body.motivo.trim(),
-          u.nivel_acesso === "ADMIN",
-        ],
-      );
+      const item = await transacao(async (client) => {
+        // Bloqueia a comanda durante o cancelamento.
+        const { rows: comandas } = await client.query(
+          `select id, identificador, desconto_centavos
+           from comandas
+           where id = $1
+             and estabelecimento_id = $2
+             and status = 'ABERTA'
+           for update`,
+          [req.params.id, u.estabelecimento_id],
+        );
 
-      if (rows.length === 0) {
+        if (comandas.length === 0) {
+          return null;
+        }
+
+        const { rows } = await client.query(
+          `update itens_comanda i
+           set status = 'CANCELADO',
+               cancelado_por = $4,
+               cancelado_em = now(),
+               motivo_cancelamento = $5
+           from comandas c
+           where i.id = $2
+             and i.comanda_id = $1
+             and i.estabelecimento_id = $3
+             and c.estabelecimento_id = i.estabelecimento_id
+             and c.id = i.comanda_id
+             and c.status = 'ABERTA'
+             and i.status = 'ATIVO'
+             and ($6 or i.lancado_por = $4)
+             and (
+               select coalesce(sum(p.valor_centavos), 0)
+               from pagamentos p
+               where p.estabelecimento_id = i.estabelecimento_id
+                 and p.comanda_id = i.comanda_id
+                 and p.estornado_em is null
+             ) <= (
+               select coalesce(
+                 sum(x.quantidade * x.preco_unitario_centavos),
+                 0
+               )
+               from itens_comanda x
+               where x.estabelecimento_id = i.estabelecimento_id
+                 and x.comanda_id = i.comanda_id
+                 and x.status = 'ATIVO'
+                 and x.id <> i.id
+             ) - coalesce(c.desconto_centavos, 0)
+           returning i.id, i.produto_id, i.quantidade,
+                     i.preco_unitario_centavos, i.motivo_cancelamento`,
+          [
+            req.params.id,
+            req.params.itemId,
+            u.estabelecimento_id,
+            u.id,
+            req.body.motivo.trim(),
+            u.nivel_acesso === "ADMIN",
+          ],
+        );
+
+        if (rows.length === 0) {
+          return null;
+        }
+
+        const cancelado = rows[0];
+        const comanda = comandas[0];
+
+        const { rows: produtos } = await client.query(
+          `select nome
+           from produtos
+           where id = $1
+             and estabelecimento_id = $2`,
+          [cancelado.produto_id, u.estabelecimento_id],
+        );
+
+        const produtoNome =
+          produtos[0]?.nome ?? `Produto #${cancelado.produto_id}`;
+
+        await registrarAtividade(client, u, {
+          acao: "ITEM_CANCELADO",
+          descricao: `Cancelou ${cancelado.quantidade}x ${produtoNome} da comanda ${comanda.identificador}`,
+          entidade: "ITEM_COMANDA",
+          entidadeId: cancelado.id,
+          dados: {
+            comanda_id: comanda.id,
+            comanda_identificador: comanda.identificador,
+            produto_id: cancelado.produto_id,
+            produto_nome: produtoNome,
+            quantidade: cancelado.quantidade,
+            preco_unitario_centavos: cancelado.preco_unitario_centavos,
+            motivo: cancelado.motivo_cancelamento,
+          },
+        });
+
+        return cancelado;
+      });
+
+      if (!item) {
         return reply.code(404).send({
           erro: "item não encontrado, já cancelado, sem permissão, ou já coberto por pagamento",
         });
