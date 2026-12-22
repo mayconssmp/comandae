@@ -3,9 +3,21 @@ import { api } from "../api";
 import { conectarSocket } from "../socket";
 import { reais } from "../formatar";
 import Cabecalho from "../componentes/Cabecalho";
+import { Modal } from "../componentes/Modal";
+import { Aviso, Botao, Campo, Cartao, Chip } from "../componentes/ui";
 
 const FILTROS = ["Todas", "Mesa", "Nome", "Delivery"];
-const TIPOS = ["MESA", "NOME", "DELIVERY"];
+const TIPOS = [
+  ["MESA", "Mesa"],
+  ["NOME", "Nome"],
+  ["DELIVERY", "Delivery"],
+];
+const ROTULOS = { MESA: "Mesa", NOME: "Por nome", DELIVERY: "Delivery" };
+const CAMPO = {
+  MESA: ["Identificação da mesa", "Ex.: Mesa 03"],
+  NOME: ["Nome do cliente", "Ex.: Carlos"],
+  DELIVERY: ["Identificação do delivery", "Ex.: Pedido 25"],
+};
 
 export default function Comandas({
   usuario,
@@ -29,7 +41,6 @@ export default function Comandas({
     const ler = async () => {
       try {
         const dados = await api("/comandas");
-
         if (ativo) {
           setLista(dados);
           setErro("");
@@ -48,13 +59,24 @@ export default function Comandas({
 
     return () => {
       ativo = false;
-
       if (socket) {
         socket.off("comandas:atualizar", ler);
         socket.off("connect", ler);
       }
     };
   }, []);
+
+  function abrirNovo() {
+    setErro("");
+    setIdentificador("");
+    setTipo("MESA");
+    setNovo(true);
+  }
+
+  function fecharNovo() {
+    setNovo(false);
+    setErro("");
+  }
 
   async function criar() {
     if (!identificador.trim() || criando) return;
@@ -67,7 +89,6 @@ export default function Comandas({
         metodo: "POST",
         corpo: { tipo, identificador: identificador.trim() },
       });
-
       aoAbrir(c.id);
     } catch (e) {
       setErro(e.message);
@@ -88,9 +109,7 @@ export default function Comandas({
           Number(c.total_centavos ?? 0) - Number(c.desconto_centavos ?? 0),
         ),
     );
-
   const valorPago = (c) => Number(c.pago_centavos ?? 0);
-
   const valorFalta = (c) =>
     Number(c.falta_centavos ?? Math.max(0, valorDevido(c) - valorPago(c)));
 
@@ -98,250 +117,193 @@ export default function Comandas({
   const totalPago = lista.reduce((soma, c) => soma + valorPago(c), 0);
   const faltaReceber = lista.reduce((soma, c) => soma + valorFalta(c), 0);
 
+  const [rotuloCampo, exemplo] = CAMPO[tipo];
+
   return (
-    <div className="flex h-dvh flex-col overflow-hidden bg-creme text-marrom">
+    <div className="flex h-dvh flex-col overflow-hidden bg-fundo text-tinta">
       <Cabecalho
-        titulo="Comandas abertas"
+        titulo="Comandas"
         subtitulo={`${usuario.nome} · ${usuario.nivel_acesso}`}
         aoVoltar={aoVoltar}
       />
 
-      <main className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4 sm:p-6">
+      <main className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4">
         <div className="grid grid-cols-2 gap-3">
-          <div className="rounded-2xl border border-bege bg-white p-4 shadow-sm">
-            <p className="text-sm text-marrom/70">Comandas abertas</p>
+          <Cartao className="p-3">
+            <p className="text-sm text-mudo">Comandas abertas</p>
             <p className="mt-1 text-2xl font-bold">{lista.length}</p>
-          </div>
-
-          <div className="rounded-2xl border border-bege bg-white p-4 shadow-sm">
-            <p className="text-sm text-marrom/70">Valor total a pagar</p>
-            <p className="mt-1 text-xl font-bold">{reais(totalAberto)}</p>
-          </div>
-
-          <div className="rounded-2xl border border-bege bg-white p-4 shadow-sm">
-            <p className="text-sm text-marrom/70">Já recebido</p>
-            <p className="mt-1 text-xl font-bold text-green-800">
+          </Cartao>
+          <Cartao className="p-3">
+            <p className="text-sm text-mudo">Total a pagar</p>
+            <p className="mt-1 text-2xl font-bold">{reais(totalAberto)}</p>
+          </Cartao>
+          <Cartao className="p-3">
+            <p className="text-sm text-mudo">Já recebido</p>
+            <p className="mt-1 text-xl font-bold text-sucesso">
               {reais(totalPago)}
             </p>
-          </div>
-
-          <div className="rounded-2xl border border-bege bg-white p-4 shadow-sm">
-            <p className="text-sm text-marrom/70">Valor em aberto</p>
-            <p className="mt-1 text-xl font-bold text-red-800">
+          </Cartao>
+          <Cartao className="p-3">
+            <p className="text-sm text-mudo">Em aberto</p>
+            <p className="mt-1 text-xl font-bold text-erro">
               {reais(faltaReceber)}
             </p>
-          </div>
+          </Cartao>
         </div>
 
-        <section>
-          <div className="mb-3 flex items-center justify-between">
-            <h2 className="font-bold">Filtrar comandas</h2>
-            <span className="text-xs text-marrom/60">
-              {visiveis.length} encontrada(s)
-            </span>
-          </div>
+        <div className="flex items-center gap-2 overflow-x-auto pb-1">
+          {FILTROS.map((f) => (
+            <Chip
+              key={f}
+              ativo={filtro === f}
+              aria-pressed={filtro === f}
+              onClick={() => setFiltro(f)}
+            >
+              {f}
+            </Chip>
+          ))}
+        </div>
 
-          <div className="flex gap-2 overflow-x-auto pb-1">
-            {FILTROS.map((f) => (
-              <button
-                key={f}
-                type="button"
-                onClick={() => setFiltro(f)}
-                aria-pressed={filtro === f}
-                className={`h-11 shrink-0 rounded-xl border-2 border-marrom px-4 font-bold transition ${
-                  filtro === f ? "bg-laranja" : "bg-white active:bg-bege"
-                }`}
-              >
-                {f}
-              </button>
-            ))}
-          </div>
-        </section>
-
-        {erro && (
-          <p className="rounded-xl border-2 border-red-800 bg-red-100 p-3 text-sm font-semibold text-red-900">
-            {erro}
-          </p>
-        )}
+        {!novo && <Aviso>{erro}</Aviso>}
 
         <section className="flex flex-col gap-3">
           {visiveis.length === 0 ? (
-            <div className="rounded-2xl border-2 border-dashed border-bege bg-white/50 px-4 py-10 text-center">
-              <p className="text-3xl">📋</p>
-              <p className="mt-3 font-bold">Nenhuma comanda encontrada</p>
-              <p className="mt-1 text-sm text-marrom/60">
+            <Cartao className="border-dashed py-10 text-center">
+              <p className="font-bold">Nenhuma comanda encontrada</p>
+              <p className="mt-1 text-sm text-mudo">
                 {filtro === "Todas"
                   ? "Abra uma nova comanda para começar."
                   : "Não existem comandas abertas neste filtro."}
               </p>
-            </div>
+            </Cartao>
           ) : (
             visiveis.map((c) => {
-              const total = valorDevido(c);
-              const pago = valorPago(c);
               const falta = valorFalta(c);
+              const pago = valorPago(c);
+              const desconto = Number(c.desconto_centavos ?? 0);
 
               return (
                 <button
                   key={c.id}
                   type="button"
                   onClick={() => aoAbrir(c.id)}
-                  className="w-full rounded-2xl border border-bege bg-white p-4 text-left shadow-sm transition active:scale-[0.99] active:bg-bege"
+                  className="w-full rounded-2xl border border-linha bg-cartao p-4 text-left text-tinta transition active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-destaque"
                 >
-                  <div className="flex items-center justify-between gap-3">
+                  <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
                       <p className="truncate text-lg font-bold">
                         {c.identificador}
                       </p>
-                      <p className="mt-1 text-xs text-marrom/60">
-                        {c.tipo === "MESA"
-                          ? "Mesa"
-                          : c.tipo === "NOME"
-                            ? "Por nome"
-                            : "Delivery"}
+                      <p className="mt-0.5 text-sm text-mudo">
+                        {ROTULOS[c.tipo]} · {c.itens}{" "}
+                        {c.itens === 1 ? "item" : "itens"} · {c.aberta_por}
                       </p>
                     </div>
-
-                    <div className="shrink-0 text-right">
-                      <p className="text-lg font-bold">{reais(total)}</p>
-                      <p className="text-xs text-marrom/60">
-                        {c.itens} {c.itens === 1 ? "item" : "itens"}
-                      </p>
-                    </div>
+                    <p className="shrink-0 text-lg font-bold">
+                      {reais(valorDevido(c))}
+                    </p>
                   </div>
 
-                  {Number(c.desconto_centavos ?? 0) > 0 && (
-                    <div className="mt-2 flex justify-between text-sm">
-                      <span className="text-marrom/70">Desconto</span>
-                      <strong>{reais(Number(c.desconto_centavos))}</strong>
-                    </div>
-                  )}
-
-                  <div className="mt-3 space-y-1 border-t border-bege pt-3">
-                    <div className="flex justify-between text-sm">
-                      <span className="text-marrom/70">Já pago</span>
-                      <strong className="text-green-800">{reais(pago)}</strong>
-                    </div>
-
-                    <div className="flex justify-between text-sm">
-                      <span className="text-marrom/70">Falta pagar</span>
-                      <strong
-                        className={
-                          falta > 0 ? "text-red-800" : "text-green-800"
-                        }
-                      >
-                        {reais(falta)}
-                      </strong>
-                    </div>
-                  </div>
-
-                  <div className="mt-3 flex items-center justify-between border-t border-bege pt-3">
-                    <span className="text-xs text-marrom/60">
-                      Aberta por: {c.aberta_por}
+                  <div className="mt-3 flex items-center justify-between border-t border-linha pt-3 text-sm">
+                    <span className="text-mudo">
+                      {pago > 0 ? `Pago ${reais(pago)}` : "Nada pago"}
+                      {desconto > 0 && ` · desconto ${reais(desconto)}`}
                     </span>
-                    <span className="text-sm font-bold text-marrom">
-                      Abrir →
-                    </span>
+                    <strong
+                      className={falta > 0 ? "text-erro" : "text-sucesso"}
+                    >
+                      {falta > 0 ? `Falta ${reais(falta)}` : "Quitada"}
+                    </strong>
                   </div>
                 </button>
               );
             })
           )}
         </section>
-
-        {novo && (
-          <section className="rounded-2xl border-2 border-marrom bg-white p-4 shadow-sm">
-            <h2 className="mb-1 text-lg font-bold">Nova comanda</h2>
-            <p className="mb-4 text-sm text-marrom/60">
-              Escolha o tipo e informe a identificação.
-            </p>
-
-            <div className="mb-3 grid grid-cols-3 gap-2">
-              {TIPOS.map((t) => (
-                <button
-                  key={t}
-                  type="button"
-                  onClick={() => setTipo(t)}
-                  aria-pressed={tipo === t}
-                  className={`min-h-11 rounded-xl border-2 border-marrom px-2 text-sm font-bold ${
-                    tipo === t ? "bg-laranja" : "bg-bege"
-                  }`}
-                >
-                  {t === "MESA" ? "Mesa" : t === "NOME" ? "Nome" : "Delivery"}
-                </button>
-              ))}
-            </div>
-
-            <label className="mb-2 block text-sm font-bold">
-              {tipo === "MESA"
-                ? "Identificação da mesa"
-                : tipo === "NOME"
-                  ? "Nome do cliente"
-                  : "Identificação do delivery"}
-            </label>
-
-            <input
-              value={identificador}
-              onChange={(e) => setIdentificador(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") criar();
-              }}
-              placeholder={
-                tipo === "MESA"
-                  ? "Ex.: Mesa 03"
-                  : tipo === "NOME"
-                    ? "Ex.: Carlos"
-                    : "Ex.: Pedido 25"
-              }
-              className="h-12 w-full rounded-xl border-2 border-marrom bg-creme px-3 font-semibold outline-none focus:ring-2 focus:ring-laranja"
-            />
-
-            <button
-              type="button"
-              onClick={criar}
-              disabled={!identificador.trim() || criando}
-              className="mt-3 h-12 w-full rounded-xl bg-laranja font-bold disabled:opacity-50"
-            >
-              {criando ? "Abrindo..." : "Abrir comanda"}
-            </button>
-          </section>
-        )}
       </main>
 
-      <footer className="shrink-0 border-t-2 border-bege bg-creme p-4">
+      <footer className="shrink-0 border-t border-linha bg-fundo p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
         <div className="flex flex-col gap-2">
-          {aoVendaRapida && (
-            <button
-              type="button"
-              onClick={aoVendaRapida}
-              className="h-14 w-full rounded-2xl border-2 border-marrom bg-white text-lg font-bold shadow-sm active:bg-bege"
-            >
-              Venda rápida
-            </button>
-          )}
-
-          <button
-            type="button"
-            onClick={() => {
-              setNovo((v) => !v);
-              setErro("");
-            }}
-            className="h-14 w-full rounded-2xl bg-laranja text-lg font-bold shadow-sm"
-          >
-            {novo ? "Fechar formulário" : "+ Nova comanda"}
-          </button>
-
-          {aoSair && (
-            <button
-              type="button"
-              onClick={aoSair}
-              className="mt-1 h-11 w-full rounded-2xl border-2 border-marrom bg-bege font-bold"
-            >
-              Sair
-            </button>
+          <Botao className="w-full" onClick={abrirNovo}>
+            Nova comanda
+          </Botao>
+          {(aoVendaRapida || aoSair) && (
+            <div className="flex gap-2">
+              {aoVendaRapida && (
+                <Botao
+                  variante="secundario"
+                  className="h-12 flex-1 text-base"
+                  onClick={aoVendaRapida}
+                >
+                  Venda rápida
+                </Botao>
+              )}
+              {aoSair && (
+                <Botao
+                  variante="secundario"
+                  className="h-12 flex-1 text-base"
+                  onClick={aoSair}
+                >
+                  Sair
+                </Botao>
+              )}
+            </div>
           )}
         </div>
       </footer>
+
+      {novo && (
+        <Modal titulo="Nova comanda" posicao="centro" aoFechar={fecharNovo}>
+          <p className="-mt-2 mb-4 text-sm text-mudo">
+            Escolha o tipo e informe a identificação.
+          </p>
+
+          <div className="mb-4 grid grid-cols-3 gap-2">
+            {TIPOS.map(([k, nome]) => (
+              <Chip
+                key={k}
+                ativo={tipo === k}
+                aria-pressed={tipo === k}
+                className="px-0"
+                onClick={() => setTipo(k)}
+              >
+                {nome}
+              </Chip>
+            ))}
+          </div>
+
+          <Campo
+            rotulo={rotuloCampo}
+            value={identificador}
+            autoFocus
+            maxLength={60}
+            placeholder={exemplo}
+            onChange={(e) => setIdentificador(e.target.value)}
+            onKeyDown={(e) => e.key === "Enter" && criar()}
+          />
+
+          <div className="mt-3">
+            <Aviso>{erro}</Aviso>
+          </div>
+
+          <div className="mt-4 flex gap-2">
+            <Botao
+              variante="secundario"
+              className="flex-1"
+              onClick={fecharNovo}
+            >
+              Voltar
+            </Botao>
+            <Botao
+              className="flex-1"
+              disabled={!identificador.trim() || criando}
+              onClick={criar}
+            >
+              {criando ? "Abrindo..." : "Abrir comanda"}
+            </Botao>
+          </div>
+        </Modal>
+      )}
     </div>
   );
 }
