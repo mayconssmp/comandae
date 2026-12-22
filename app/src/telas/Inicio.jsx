@@ -3,7 +3,6 @@ import { Botao } from "../componentes/ui";
 
 const ITENS = [
   ["comandas", "Comandas", "Atender e lançar itens", true],
-  ["venda", "Venda rápida", "Balcão, pago na hora", true],
   ["caixa", "Caixa", "Abrir, resumo e fechar", true],
   ["painel", "Painel", "Vendas, picos e curva ABC", false],
   ["historico", "Histórico", "Auditoria e atividades", false],
@@ -15,7 +14,7 @@ export default function Inicio({ usuario, loja, aoIr, aoSair }) {
   const admin = usuario.nivel_acesso === "ADMIN";
 
   const itens = ITENS.filter(
-    ([id]) => admin || ["comandas", "venda", "caixa"].includes(id),
+    ([id]) => admin || ["comandas", "caixa"].includes(id),
   );
 
   return (
