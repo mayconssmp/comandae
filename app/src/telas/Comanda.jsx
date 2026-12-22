@@ -16,6 +16,7 @@ function agrupar(itens) {
       nome: i.nome,
       observacao: i.observacao,
       lancado_por: i.lancado_por,
+      preco_unitario_centavos: i.preco_unitario_centavos,
       quantidade: 0,
       subtotal: 0,
       itens: [],
@@ -30,6 +31,140 @@ function agrupar(itens) {
   return [...grupos.values()];
 }
 
+const METODOS = {
+  PIX: "PIX",
+  DINHEIRO: "Dinheiro",
+  DEBITO: "Débito",
+  CREDITO: "Crédito",
+};
+
+function ContaCliente({ identificador, grupos, total, pago, falta, aoVoltar }) {
+  const [pessoas, setPessoas] = useState(2);
+
+  return (
+    <div className="min-h-screen bg-creme text-marrom">
+      <header className="border-b-2 border-bege bg-white px-5 py-6 text-center">
+        <p className="text-xs font-bold uppercase tracking-[0.2em] text-marrom/60">
+          Sua conta
+        </p>
+        <h1 className="mt-2 text-3xl font-extrabold">{identificador}</h1>
+        <p className="mt-1 text-sm text-marrom/60">
+          Confira os itens consumidos
+        </p>
+      </header>
+
+      <main className="mx-auto flex w-full max-w-xl flex-col gap-4 p-5">
+        <section className="rounded-3xl border border-bege bg-white p-5 shadow-sm">
+          <h2 className="mb-4 text-lg font-extrabold">Itens consumidos</h2>
+
+          {grupos.length === 0 ? (
+            <p className="text-center text-sm text-marrom/60">
+              Nenhum item na conta.
+            </p>
+          ) : (
+            <div className="divide-y divide-bege">
+              {grupos.map((g) => (
+                <div
+                  key={g.chave}
+                  className="flex items-start justify-between gap-3 py-4"
+                >
+                  <div className="min-w-0">
+                    <p className="text-base font-bold">{g.nome}</p>
+                    <p className="mt-1 text-sm text-marrom/60">
+                      {g.quantidade}x {reais(g.preco_unitario_centavos)}
+                    </p>
+                    {g.observacao && (
+                      <p className="mt-1 text-xs text-marrom/60">
+                        {g.observacao}
+                      </p>
+                    )}
+                  </div>
+                  <strong className="shrink-0 text-base">
+                    {reais(g.subtotal)}
+                  </strong>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+
+        <section className="rounded-3xl border border-bege bg-white p-5 shadow-sm">
+          <h2 className="mb-3 text-lg font-extrabold">Resumo da conta</h2>
+
+          <div className="flex justify-between py-2">
+            <span>Total</span>
+            <strong>{reais(total)}</strong>
+          </div>
+
+          <div className="flex justify-between py-2 text-green-800">
+            <span>Já pago</span>
+            <strong>{reais(pago)}</strong>
+          </div>
+
+          <div className="mt-2 flex justify-between border-t-2 border-bege pt-4 text-xl">
+            <strong>Restante</strong>
+            <strong className={falta > 0 ? "text-red-800" : "text-green-800"}>
+              {reais(falta)}
+            </strong>
+          </div>
+        </section>
+
+        <section className="rounded-3xl border border-bege bg-white p-5 shadow-sm">
+          <h2 className="text-lg font-extrabold">Dividir a conta</h2>
+          <p className="mt-1 text-sm text-marrom/60">
+            Simule quanto cada pessoa pagaria na divisão igual.
+          </p>
+
+          <label className="mt-4 block text-sm font-bold" htmlFor="pessoas">
+            Número de pessoas
+          </label>
+
+          <input
+            id="pessoas"
+            type="number"
+            min="1"
+            max="99"
+            step="1"
+            value={pessoas}
+            onChange={(e) => {
+              const valor = Number(e.target.value);
+              setPessoas(
+                Number.isInteger(valor) && valor >= 1 && valor <= 99
+                  ? valor
+                  : 1,
+              );
+            }}
+            className="mt-2 h-14 w-full rounded-xl border-2 border-marrom bg-creme px-4 text-xl font-bold"
+          />
+
+          <div className="mt-4 rounded-2xl bg-bege p-4 text-center">
+            <p className="text-sm font-semibold text-marrom/70">
+              Valor por pessoa
+            </p>
+            <p className="mt-1 text-3xl font-extrabold">
+              {reais(total / pessoas)}
+            </p>
+            <p className="mt-1 text-xs text-marrom/60">
+              Divisão do valor total da conta
+            </p>
+          </div>
+        </section>
+
+        <p className="px-3 text-center text-xs text-marrom/60">
+          Esta tela é apenas para consulta. A divisão não registra pagamentos.
+        </p>
+
+        <button
+          onClick={aoVoltar}
+          className="h-14 rounded-2xl bg-laranja text-lg font-extrabold"
+        >
+          Voltar ao atendimento
+        </button>
+      </main>
+    </div>
+  );
+}
+
 export default function Comanda({ id, usuario, aoVoltar, aoFechar }) {
   const [comanda, setComanda] = useState(null);
   const [produtos, setProdutos] = useState([]);
@@ -37,11 +172,15 @@ export default function Comanda({ id, usuario, aoVoltar, aoFechar }) {
   const [obs, setObs] = useState("");
   const [erro, setErro] = useState("");
   const [cancelando, setCancelando] = useState(null);
+  const [mostrarConta, setMostrarConta] = useState(false);
 
   const recarregar = useCallback(
     () =>
       api(`/comandas/${id}`)
-        .then(setComanda)
+        .then((c) => {
+          setComanda(c);
+          return c;
+        })
         .catch((e) => setErro(e.message)),
     [id],
   );
@@ -93,21 +232,38 @@ export default function Comanda({ id, usuario, aoVoltar, aoFechar }) {
     }
   }
 
-  if (!comanda) return <p className="p-6">Carregando...</p>;
+  if (!comanda) return <p className="p-6">{erro || "Carregando..."}</p>;
 
   const grupos = agrupar(comanda.itens);
   const cancelados = comanda.itens.filter((i) => i.status === "CANCELADO");
   const categorias = [...new Set(produtos.map((p) => p.categoria))];
 
+  const total = comanda.total_centavos ?? 0;
+  const pago = comanda.pago_centavos ?? 0;
+  const falta = comanda.falta_centavos ?? Math.max(0, total - pago);
+
   const podeCancelar = (i) =>
     usuario.nivel_acesso === "ADMIN" ||
     String(i.lancado_por_id) === String(usuario.id);
+
+  if (mostrarConta) {
+    return (
+      <ContaCliente
+        identificador={comanda.identificador}
+        grupos={grupos}
+        total={total}
+        pago={pago}
+        falta={falta}
+        aoVoltar={() => setMostrarConta(false)}
+      />
+    );
+  }
 
   return (
     <div className="flex min-h-screen flex-col bg-creme text-marrom">
       <Cabecalho
         titulo={comanda.identificador}
-        subtitulo={`Total ${reais(comanda.total_centavos)}`}
+        subtitulo={`Total ${reais(total)}`}
         aoVoltar={aoVoltar}
       />
 
@@ -117,6 +273,50 @@ export default function Comanda({ id, usuario, aoVoltar, aoFechar }) {
             {erro}
           </p>
         )}
+
+        <button
+          onClick={() => setMostrarConta(true)}
+          className="h-14 rounded-2xl border-2 border-marrom bg-white text-lg font-bold"
+        >
+          Mostrar conta ao cliente
+        </button>
+
+        <div className="rounded-2xl border border-bege bg-white p-4 shadow-sm">
+          <h2 className="mb-3 font-bold">Resumo da conta</h2>
+
+          <div className="flex justify-between py-1">
+            <span>Total</span>
+            <strong>{reais(total)}</strong>
+          </div>
+
+          <div className="flex justify-between py-1 text-green-800">
+            <span>Já pago</span>
+            <strong>{reais(pago)}</strong>
+          </div>
+
+          <div className="mt-2 flex justify-between border-t border-bege pt-3 text-lg">
+            <strong>Falta pagar</strong>
+            <strong className={falta > 0 ? "text-red-800" : "text-green-800"}>
+              {reais(falta)}
+            </strong>
+          </div>
+
+          {comanda.pagamentos?.length > 0 && (
+            <div className="mt-4 border-t border-bege pt-3">
+              <h3 className="mb-2 text-sm font-bold">Pagamentos registrados</h3>
+
+              {comanda.pagamentos.map((p) => (
+                <div
+                  key={p.id}
+                  className="flex justify-between gap-2 py-1 text-sm"
+                >
+                  <span>{METODOS[p.metodo] ?? p.metodo}</span>
+                  <strong>{reais(p.valor_centavos)}</strong>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
 
         <h2 className="text-xs font-bold uppercase tracking-widest text-marrom/70">
           Na comanda
@@ -180,7 +380,9 @@ export default function Comanda({ id, usuario, aoVoltar, aoFechar }) {
             onClick={aoFechar}
             className="mt-2 h-14 rounded-2xl bg-laranja text-lg font-bold"
           >
-            Fechar conta · {reais(comanda.total_centavos)}
+            {falta > 0
+              ? `Registrar pagamento · ${reais(falta)}`
+              : "Conta quitada"}
           </button>
         )}
 
@@ -252,5 +454,3 @@ export default function Comanda({ id, usuario, aoVoltar, aoFechar }) {
     </div>
   );
 }
-
-
