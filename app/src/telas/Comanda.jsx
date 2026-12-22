@@ -44,20 +44,22 @@ function ContaCliente({ identificador, grupos, total, pago, falta, aoVoltar }) {
   const [pessoas, setPessoas] = useState(2);
 
   return (
-    <div className="min-h-screen bg-[#C9BFB3] text-[#38332F]">
-      <header className="border-b border-[#51463E] bg-[#38332F] px-5 py-6 text-center">
-        <p className="text-xs font-semibold uppercase tracking-widest text-[#D4A47F]">
+    <div className="flex min-h-dvh flex-col bg-[#C9BFB3] text-[#38332F]">
+      <header className="shrink-0 border-b border-[#51463E] bg-[#38332F] px-5 py-6 text-center">
+        <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#D4A47F]">
           Consulta da conta
         </p>
+
         <h1 className="mt-2 text-2xl font-bold text-[#F0E7DC]">
           {identificador}
         </h1>
+
         <p className="mt-1 text-sm text-[#C9BFB3]">
           Confira os itens e valores consumidos
         </p>
       </header>
 
-      <main className="mx-auto flex w-full max-w-xl flex-col gap-4 px-4 py-5">
+      <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col justify-center gap-4 px-4 py-6 sm:px-6">
         <Cartao className="border border-[#B5A899] bg-[#E9E0D5]">
           <div className="mb-3 border-b border-[#B5A899] pb-3">
             <h2 className="font-bold">Itens consumidos</h2>
@@ -79,12 +81,14 @@ function ContaCliente({ identificador, grupos, total, pago, falta, aoVoltar }) {
                     <p className="mt-1 text-sm text-[#665D54]">
                       {g.quantidade}x {reais(g.preco_unitario_centavos)}
                     </p>
+
                     {g.observacao && (
                       <p className="mt-1 text-xs text-[#665D54]">
                         {g.observacao}
                       </p>
                     )}
                   </div>
+
                   <strong className="shrink-0">{reais(g.subtotal)}</strong>
                 </div>
               ))}
@@ -94,14 +98,17 @@ function ContaCliente({ identificador, grupos, total, pago, falta, aoVoltar }) {
 
         <Cartao className="border border-[#B5A899] bg-[#E9E0D5]">
           <h2 className="mb-3 font-bold">Resumo financeiro</h2>
+
           <div className="flex justify-between py-2 text-sm">
             <span className="text-[#665D54]">Total</span>
             <strong>{reais(total)}</strong>
           </div>
+
           <div className="flex justify-between py-2 text-sm">
             <span className="text-[#657B55]">Já pago</span>
             <strong className="text-[#657B55]">{reais(pago)}</strong>
           </div>
+
           <div className="mt-2 flex justify-between border-t border-[#B5A899] pt-3">
             <strong>Restante</strong>
             <strong className={falta > 0 ? "text-[#A34F43]" : "text-[#657B55]"}>
@@ -112,6 +119,7 @@ function ContaCliente({ identificador, grupos, total, pago, falta, aoVoltar }) {
 
         <Cartao className="border border-[#B5A899] bg-[#E9E0D5]">
           <h2 className="font-bold">Dividir a conta</h2>
+
           <p className="mt-1 text-sm text-[#665D54]">
             Simule a divisão igual entre as pessoas.
           </p>
@@ -122,6 +130,7 @@ function ContaCliente({ identificador, grupos, total, pago, falta, aoVoltar }) {
           >
             Número de pessoas
           </label>
+
           <input
             id="pessoas"
             type="number"
@@ -131,6 +140,7 @@ function ContaCliente({ identificador, grupos, total, pago, falta, aoVoltar }) {
             value={pessoas}
             onChange={(e) => {
               const valor = Number(e.target.value);
+
               setPessoas(
                 Number.isInteger(valor) && valor >= 1 && valor <= 99
                   ? valor
@@ -144,6 +154,7 @@ function ContaCliente({ identificador, grupos, total, pago, falta, aoVoltar }) {
             <p className="text-xs font-semibold text-[#665D54]">
               VALOR POR PESSOA
             </p>
+
             <p className="mt-1 text-2xl font-bold text-[#38332F]">
               {reais(total / pessoas)}
             </p>
@@ -172,6 +183,7 @@ function ResumoFinanceiro({ total, pago, falta, pagamentos }) {
           </p>
           <h2 className="mt-1 font-bold">Resumo da conta</h2>
         </div>
+
         <span className="rounded-md bg-[#38332F] px-3 py-1.5 text-xs font-semibold text-[#F0E7DC]">
           {falta > 0 ? "Em aberto" : "Quitada"}
         </span>
@@ -182,14 +194,18 @@ function ResumoFinanceiro({ total, pago, falta, pagamentos }) {
           <p className="text-xs text-[#665D54]">Total</p>
           <p className="mt-1 text-sm font-bold">{reais(total)}</p>
         </div>
+
         <div className="px-2">
           <p className="text-xs text-[#665D54]">Pago</p>
           <p className="mt-1 text-sm font-bold text-[#657B55]">{reais(pago)}</p>
         </div>
+
         <div className="pl-2">
           <p className="text-xs text-[#665D54]">Restante</p>
           <p
-            className={`mt-1 text-sm font-bold ${falta > 0 ? "text-[#A34F43]" : "text-[#657B55]"}`}
+            className={`mt-1 text-sm font-bold ${
+              falta > 0 ? "text-[#A34F43]" : "text-[#657B55]"
+            }`}
           >
             {reais(falta)}
           </p>
@@ -201,6 +217,7 @@ function ResumoFinanceiro({ total, pago, falta, pagamentos }) {
           <summary className="cursor-pointer text-sm font-semibold text-[#665D54]">
             Ver pagamentos registrados ({pagamentos.length})
           </summary>
+
           <div className="mt-2 divide-y divide-[#B5A899]">
             {pagamentos.map((p) => (
               <div
@@ -210,6 +227,7 @@ function ResumoFinanceiro({ total, pago, falta, pagamentos }) {
                 <span className="text-[#665D54]">
                   {METODOS[p.metodo] ?? p.metodo}
                 </span>
+
                 <strong>{reais(p.valor_centavos)}</strong>
               </div>
             ))}
@@ -275,6 +293,7 @@ export default function Comanda({ id, usuario, aoVoltar, aoFechar }) {
 
   async function lancar(produtoId, observacao = obs.trim()) {
     setErro("");
+
     try {
       await api(`/comandas/${id}/itens`, {
         metodo: "POST",
@@ -284,7 +303,9 @@ export default function Comanda({ id, usuario, aoVoltar, aoFechar }) {
           ...(observacao ? { observacao } : {}),
         },
       });
+
       if (observacao === obs.trim()) setObs("");
+
       recarregar();
     } catch (e) {
       setErro(e.message);
@@ -297,6 +318,7 @@ export default function Comanda({ id, usuario, aoVoltar, aoFechar }) {
         metodo: "POST",
         corpo: { motivo },
       });
+
       setCancelando(null);
       recarregar();
     } catch (e) {
@@ -387,6 +409,7 @@ export default function Comanda({ id, usuario, aoVoltar, aoFechar }) {
               </p>
               <h2 className="mt-1 text-lg font-bold">Itens da comanda</h2>
             </div>
+
             <span className="text-xs font-medium text-[#665D54]">
               {grupos.reduce((s, g) => s + g.quantidade, 0)} itens
             </span>
@@ -403,18 +426,22 @@ export default function Comanda({ id, usuario, aoVoltar, aoFechar }) {
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
                       <p className="font-bold text-[#38332F]">{g.nome}</p>
+
                       <p className="mt-1 text-xs text-[#665D54]">
                         {g.quantidade}x {reais(g.preco_unitario_centavos)}
                       </p>
+
                       {g.observacao && (
                         <p className="mt-1 text-xs text-[#665D54]">
                           {g.observacao}
                         </p>
                       )}
+
                       <p className="mt-1 text-xs text-[#927F70]">
                         Lançado por {g.lancado_por}
                       </p>
                     </div>
+
                     <strong className="shrink-0 text-sm">
                       {reais(g.subtotal)}
                     </strong>
@@ -432,6 +459,7 @@ export default function Comanda({ id, usuario, aoVoltar, aoFechar }) {
                         Remover 1
                       </Botao>
                     )}
+
                     <Botao
                       className="h-9 flex-1 text-sm"
                       onClick={() => lancar(g.produto_id, g.observacao ?? "")}
@@ -450,6 +478,7 @@ export default function Comanda({ id, usuario, aoVoltar, aoFechar }) {
             <summary className="cursor-pointer text-sm font-semibold text-[#665D54]">
               Itens cancelados ({cancelados.length})
             </summary>
+
             <div className="mt-3 divide-y divide-[#B5A899]">
               {cancelados.map((i) => (
                 <p key={i.id} className="py-2 text-sm text-[#786B5E]">
@@ -503,12 +532,14 @@ export default function Comanda({ id, usuario, aoVoltar, aoFechar }) {
                 >
                   <span className="text-sm font-semibold text-[#38332F]">
                     {p.nome}
+
                     {!p.disponivel && (
-                      <span className="block mt-1 text-xs text-[#A34F43]">
+                      <span className="mt-1 block text-xs text-[#A34F43]">
                         Indisponível
                       </span>
                     )}
                   </span>
+
                   <span className="mt-3 text-sm font-bold text-[#895337]">
                     {reais(p.preco_centavos)} +
                   </span>
@@ -522,6 +553,7 @@ export default function Comanda({ id, usuario, aoVoltar, aoFechar }) {
         <Botao className="w-full" onClick={aoVoltar}>
           Salvar e voltar
         </Botao>
+
         <p className="mt-2 text-center text-xs text-[#665D54]">
           Os itens são gravados automaticamente ao adicioná-los.
         </p>
