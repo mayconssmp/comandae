@@ -3,7 +3,7 @@ import { api } from "../api";
 import { conectarSocket } from "../socket";
 import { reais } from "../formatar";
 import Cabecalho from "../componentes/Cabecalho";
-import { Modal } from "../componentes/Modal";
+import { Modal } from "../componentes/modal";
 import { Aviso, Botao, Campo, Cartao, Chip } from "../componentes/ui";
 
 const FILTROS = ["Todas", "Mesa", "Nome", "Delivery"];
