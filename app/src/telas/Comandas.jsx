@@ -316,7 +316,7 @@ export default function Comandas({
               onClick={aoVendaRapida}
               className="h-14 w-full rounded-2xl border-2 border-marrom bg-white text-lg font-bold shadow-sm active:bg-bege"
             >
-              ⚡ Venda rápida
+              Venda rápida
             </button>
           )}
 
