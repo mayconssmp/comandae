@@ -14,6 +14,7 @@ import CurvaABC from "./telas/CurvaABC";
 import Historico from "./telas/Historico";
 import { api, lerSessao, limparSessao } from "./api";
 import { lerLoja, limparLoja } from "./loja";
+import { executarAcaoVoltar } from "./controleVoltar";
 
 const SO_ADMIN = [
   "inicio",
@@ -32,47 +33,53 @@ export default function App() {
   const [tela, setTela] = useState({ nome: "inicio" });
   const [periodoPainel, setPeriodoPainel] = useState("hoje");
 
-  const estadoAtual = useRef({ loja, sessao, tela });
-  estadoAtual.current = { loja, sessao, tela };
+  const telaAtual = useRef(tela);
+  telaAtual.current = tela;
+
+  const pilhaTelas = useRef([]);
+  const voltarRef = useRef(null);
+
+  function navegar(proxima) {
+    pilhaTelas.current.push(telaAtual.current);
+    telaAtual.current = proxima;
+    setTela(proxima);
+  }
+
+  function irPara(proxima) {
+    pilhaTelas.current = [];
+    telaAtual.current = proxima;
+    setTela(proxima);
+  }
+
+  function voltarTela() {
+    if (executarAcaoVoltar()) return;
+
+    const anterior = pilhaTelas.current.pop();
+
+    if (anterior) {
+      telaAtual.current = anterior;
+      setTela(anterior);
+      return;
+    }
+
+    const usuario = sessao?.usuario;
+    if (!usuario) return;
+
+    const admin = usuario.nivel_acesso === "ADMIN";
+    const raiz = { nome: admin ? "inicio" : "comandas" };
+
+    telaAtual.current = raiz;
+    setTela(raiz);
+  }
+
+  voltarRef.current = voltarTela;
 
   useEffect(() => {
     window.history.pushState({ comandae: true }, "", window.location.href);
 
     function aoVoltarDoCelular() {
-      const { loja, sessao, tela } = estadoAtual.current;
-
-      // Cria novamente a proteção para impedir que o app seja fechado.
       window.history.pushState({ comandae: true }, "", window.location.href);
-
-      if (!loja || !sessao) return;
-
-      const admin = sessao.usuario.nivel_acesso === "ADMIN";
-      const nome =
-        !admin && SO_ADMIN.includes(tela.nome) ? "comandas" : tela.nome;
-
-      if (nome === "comanda") {
-        setTela({ nome: "comandas" });
-        return;
-      }
-
-      if (nome === "fechar") {
-        setTela({ nome: "comanda", id: tela.id });
-        return;
-      }
-
-      if (nome === "venda") {
-        setTela({ nome: "comandas" });
-        return;
-      }
-
-      if (nome === "abc") {
-        setTela({ nome: "painel" });
-        return;
-      }
-
-      if (nome !== "inicio" && nome !== "comandas") {
-        setTela({ nome: admin ? "inicio" : "comandas" });
-      }
+      voltarRef.current?.();
     }
 
     window.addEventListener("popstate", aoVoltarDoCelular);
@@ -86,6 +93,8 @@ export default function App() {
     await api("/logout", { metodo: "POST" }).catch(() => {});
     limparSessao();
     limparLoja();
+    pilhaTelas.current = [];
+    telaAtual.current = { nome: "inicio" };
     setSessao(null);
     setLoja(null);
     setTela({ nome: "inicio" });
@@ -97,7 +106,11 @@ export default function App() {
     return (
       <Login
         loja={loja}
-        aoEntrar={setSessao}
+        aoEntrar={(novaSessao) => {
+          pilhaTelas.current = [];
+          setSessao(novaSessao);
+          irPara({ nome: "inicio" });
+        }}
         aoTrocarLoja={() => {
           limparLoja();
           setLoja(null);
@@ -110,11 +123,10 @@ export default function App() {
   const admin = usuario.nivel_acesso === "ADMIN";
   const nome = !admin && SO_ADMIN.includes(tela.nome) ? "comandas" : tela.nome;
 
-  const casa = () => setTela({ nome: admin ? "inicio" : "comandas" });
-  const lista = () => setTela({ nome: "comandas" });
+  const lista = () => irPara({ nome: "comandas" });
 
   if (nome === "venda") {
-    return <VendaRapida aoVoltar={casa} />;
+    return <VendaRapida aoVoltar={voltarTela} />;
   }
 
   if (nome === "comanda") {
@@ -122,52 +134,43 @@ export default function App() {
       <Comanda
         id={tela.id}
         usuario={usuario}
-        aoVoltar={lista}
-        aoFechar={() => setTela({ nome: "fechar", id: tela.id })}
+        aoVoltar={voltarTela}
+        aoFechar={() => navegar({ nome: "fechar", id: tela.id })}
       />
     );
   }
 
   if (nome === "fechar") {
     return (
-      <FecharConta
-        id={tela.id}
-        aoVoltar={() => setTela({ nome: "comanda", id: tela.id })}
-        aoConcluir={lista}
-      />
+      <FecharConta id={tela.id} aoVoltar={voltarTela} aoConcluir={lista} />
     );
   }
 
-  if (nome === "caixa") return <Caixa aoVoltar={casa} />;
+  if (nome === "caixa") return <Caixa aoVoltar={voltarTela} />;
 
   if (nome === "painel") {
     return (
       <Painel
         periodo={periodoPainel}
         aoMudarPeriodo={setPeriodoPainel}
-        aoAbrirAbc={() => setTela({ nome: "abc" })}
-        aoVoltar={casa}
+        aoAbrirAbc={() => navegar({ nome: "abc" })}
+        aoVoltar={voltarTela}
       />
     );
   }
 
   if (nome === "abc") {
-    return (
-      <CurvaABC
-        periodo={periodoPainel}
-        aoVoltar={() => setTela({ nome: "painel" })}
-      />
-    );
+    return <CurvaABC periodo={periodoPainel} aoVoltar={voltarTela} />;
   }
 
-  if (nome === "produtos") return <Produtos aoVoltar={casa} />;
+  if (nome === "produtos") return <Produtos aoVoltar={voltarTela} />;
 
   if (nome === "funcionarios") {
-    return <Funcionarios usuario={usuario} aoVoltar={casa} />;
+    return <Funcionarios usuario={usuario} aoVoltar={voltarTela} />;
   }
 
   if (nome === "historico") {
-    return <Historico aoVoltar={casa} />;
+    return <Historico aoVoltar={voltarTela} />;
   }
 
   if (nome === "inicio") {
@@ -175,7 +178,7 @@ export default function App() {
       <Inicio
         usuario={usuario}
         loja={loja}
-        aoIr={(n) => setTela({ nome: n })}
+        aoIr={(n) => navegar({ nome: n })}
         aoSair={sair}
       />
     );
@@ -184,9 +187,9 @@ export default function App() {
   return (
     <Comandas
       usuario={usuario}
-      aoAbrir={(id) => setTela({ nome: "comanda", id })}
-      aoVendaRapida={() => setTela({ nome: "venda" })}
-      aoVoltar={admin ? casa : undefined}
+      aoAbrir={(id) => navegar({ nome: "comanda", id })}
+      aoVendaRapida={() => navegar({ nome: "venda" })}
+      aoVoltar={admin ? voltarTela : undefined}
       aoSair={admin ? undefined : sair}
     />
   );

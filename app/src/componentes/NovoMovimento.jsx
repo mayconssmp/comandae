@@ -1,11 +1,20 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Botao, Campo, Aviso } from "./ui";
 import { paraCentavos } from "../formatar";
+import { registrarAcaoVoltar } from "../controleVoltar";
 
 export default function NovoMovimento({ tipo, aoConfirmar, aoCancelar }) {
   const [valor, setValor] = useState("");
   const [motivo, setMotivo] = useState("");
   const [erro, setErro] = useState("");
+
+  const cancelarRef = useRef(aoCancelar);
+  cancelarRef.current = aoCancelar;
+
+  useEffect(() => {
+    return registrarAcaoVoltar(() => cancelarRef.current?.());
+  }, []);
+
   const centavos = paraCentavos(valor);
   const valido = centavos > 0 && motivo.trim().length >= 3;
 
@@ -24,7 +33,9 @@ export default function NovoMovimento({ tipo, aoConfirmar, aoCancelar }) {
         <h2 className="text-xl font-bold">
           {tipo === "SANGRIA" ? "Sangria (retirada)" : "Suprimento (entrada)"}
         </h2>
+
         <Aviso>{erro}</Aviso>
+
         <Campo
           rotulo="Valor em reais"
           inputMode="decimal"
@@ -32,6 +43,7 @@ export default function NovoMovimento({ tipo, aoConfirmar, aoCancelar }) {
           autoFocus
           onChange={(e) => setValor(e.target.value)}
         />
+
         <Campo
           rotulo="Motivo"
           value={motivo}
@@ -39,6 +51,7 @@ export default function NovoMovimento({ tipo, aoConfirmar, aoCancelar }) {
           placeholder="Ex.: pagamento de fornecedor"
           onChange={(e) => setMotivo(e.target.value)}
         />
+
         <div className="flex gap-2">
           <Botao variante="secundario" className="flex-1" onClick={aoCancelar}>
             Voltar

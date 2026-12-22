@@ -1,15 +1,29 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Botao, Campo } from "./ui";
+import { registrarAcaoVoltar } from "../controleVoltar";
 
 export function Modal({ titulo, posicao = "centro", aoFechar, children }) {
+  const fecharRef = useRef(aoFechar);
+  fecharRef.current = aoFechar;
+
   useEffect(() => {
+    const remover = registrarAcaoVoltar(() => {
+      fecharRef.current?.();
+    });
+
     const tecla = (e) => {
-      if (e.key === "Escape") aoFechar?.();
+      if (e.key === "Escape") {
+        fecharRef.current?.();
+      }
     };
 
     window.addEventListener("keydown", tecla);
-    return () => window.removeEventListener("keydown", tecla);
-  }, [aoFechar]);
+
+    return () => {
+      remover();
+      window.removeEventListener("keydown", tecla);
+    };
+  }, []);
 
   return (
     <div
