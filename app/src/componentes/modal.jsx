@@ -3,7 +3,10 @@ import { Botao, Campo } from "./ui";
 
 export function Modal({ titulo, posicao = "centro", aoFechar, children }) {
   useEffect(() => {
-    const tecla = (e) => e.key === "Escape" && aoFechar?.();
+    const tecla = (e) => {
+      if (e.key === "Escape") aoFechar?.();
+    };
+
     window.addEventListener("keydown", tecla);
     return () => window.removeEventListener("keydown", tecla);
   }, [aoFechar]);
@@ -11,7 +14,6 @@ export function Modal({ titulo, posicao = "centro", aoFechar, children }) {
   return (
     <div
       role="presentation"
-      onClick={aoFechar}
       className={`fixed inset-0 z-50 flex justify-center bg-black/50 p-4 ${
         posicao === "baixo" ? "items-end" : "items-center"
       }`}
@@ -20,7 +22,6 @@ export function Modal({ titulo, posicao = "centro", aoFechar, children }) {
         role="dialog"
         aria-modal="true"
         aria-label={titulo}
-        onClick={(e) => e.stopPropagation()}
         className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-3xl border border-linha bg-fundo p-5 text-tinta shadow-xl"
       >
         {titulo && <h2 className="mb-3 text-xl font-bold">{titulo}</h2>}
@@ -42,6 +43,7 @@ export function PedirTexto({
   const [valor, setValor] = useState("");
   const valido =
     valor.trim().length >= minimo && (!numerico || /^\d+$/.test(valor));
+
   return (
     <Modal titulo={titulo} posicao={posicao} aoFechar={aoCancelar}>
       <Campo
