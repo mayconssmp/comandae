@@ -381,7 +381,7 @@ export default function Comanda({ id, usuario, aoVoltar, aoFechar }) {
 
           <button
             onClick={() => setMostrarConta(true)}
-            className="h-12 rounded-2xl border-2 border-marrom bg-white px-3 text-sm font-bold"
+            className="h-14 rounded-2xl border-2 border-marrom bg-white px-5 text-sm font-bold tracking-normal"
           >
             Mostrar conta ao cliente
           </button>
