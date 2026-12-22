@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { api } from "../api";
+import { conectarSocket } from "../socket";
 import { reais } from "../formatar";
 import Cabecalho from "../componentes/Cabecalho";
 
@@ -17,6 +18,7 @@ export default function Comandas({ usuario, aoAbrir, aoVoltar, aoSair }) {
 
   useEffect(() => {
     let ativo = true;
+    const socket = conectarSocket();
 
     const ler = async () => {
       try {
@@ -33,11 +35,18 @@ export default function Comandas({ usuario, aoAbrir, aoVoltar, aoSair }) {
 
     ler();
 
-    const t = setInterval(ler, 5000);
+    if (socket) {
+      socket.on("comandas:atualizar", ler);
+      socket.on("connect", ler);
+    }
 
     return () => {
       ativo = false;
-      clearInterval(t);
+
+      if (socket) {
+        socket.off("comandas:atualizar", ler);
+        socket.off("connect", ler);
+      }
     };
   }, []);
 

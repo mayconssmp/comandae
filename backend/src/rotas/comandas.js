@@ -56,6 +56,15 @@ const corpoCancelar = {
   additionalProperties: false,
 };
 
+function notificarComanda(app, usuario, comandaId, tipo) {
+  app.io
+    ?.to(`estabelecimento:${usuario.estabelecimento_id}`)
+    .emit("comandas:atualizar", {
+      tipo,
+      comanda_id: Number(comandaId),
+    });
+}
+
 // Executa uma operação e seu histórico na mesma transação.
 async function transacao(fn) {
   const client = await pool.connect();
@@ -112,6 +121,8 @@ export default async function comandasRotas(app) {
 
           return criada;
         });
+
+        notificarComanda(app, u, comanda.id, "ABERTURA");
 
         return reply.code(201).send(comanda);
       } catch (erro) {
@@ -359,6 +370,8 @@ export default async function comandasRotas(app) {
         });
       }
 
+      notificarComanda(app, u, req.params.id, "ITEM_ADICIONADO");
+
       return reply.code(201).send(item);
     },
   );
@@ -478,6 +491,8 @@ export default async function comandasRotas(app) {
           erro: "item não encontrado, já cancelado, sem permissão, ou já coberto por pagamento",
         });
       }
+
+      notificarComanda(app, u, req.params.id, "ITEM_CANCELADO");
 
       return { ok: true };
     },

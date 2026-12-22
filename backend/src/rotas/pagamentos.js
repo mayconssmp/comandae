@@ -111,6 +111,15 @@ async function transacao(fn) {
   }
 }
 
+function notificarComanda(app, usuario, comandaId, tipo) {
+  app.io
+    ?.to(`estabelecimento:${usuario.estabelecimento_id}`)
+    .emit("comandas:atualizar", {
+      tipo,
+      comanda_id: Number(comandaId),
+    });
+}
+
 async function gravarPagamentos(client, u, comandaId, caixaId, pagamentos) {
   let trocoTotal = 0;
 
@@ -401,9 +410,13 @@ export default async function pagamentosRotas(app) {
     "/comandas/:id/pagamentos",
     { ...admin, schema: { params: paramsId, body: corpoPagar } },
     async (req) => {
+      const u = req.usuario;
+
       const r = await transacao((c) =>
-        processar(c, req.usuario, req.params.id, req.body),
+        processar(c, u, req.params.id, req.body),
       );
+
+      notificarComanda(app, u, r.comandaId, "PAGAMENTO");
 
       return {
         ok: true,
@@ -418,9 +431,10 @@ export default async function pagamentosRotas(app) {
   app.post(
     "/comandas/:id/fechar",
     { ...admin, schema: { params: paramsId, body: corpoFechar } },
-    async (req) =>
-      transacao(async (c) => {
-        const u = req.usuario;
+    async (req) => {
+      const u = req.usuario;
+
+      const resultado = await transacao(async (c) => {
         const r = await processar(c, u, req.params.id, req.body);
 
         if (r.falta !== 0) {
@@ -449,16 +463,31 @@ export default async function pagamentosRotas(app) {
           },
         });
 
-        return { ok: true, total_centavos: r.total, troco_centavos: r.troco };
-      }),
+        return {
+          ok: true,
+          comandaId: r.comandaId,
+          total_centavos: r.total,
+          troco_centavos: r.troco,
+        };
+      });
+
+      notificarComanda(app, u, resultado.comandaId, "FECHAMENTO");
+
+      return {
+        ok: true,
+        total_centavos: resultado.total_centavos,
+        troco_centavos: resultado.troco_centavos,
+      };
+    },
   );
 
   app.post(
     "/comandas/:id/pagamentos/:pagId/estornar",
     { ...admin, schema: { params: paramsPag, body: corpoEstorno } },
-    async (req) =>
-      transacao(async (c) => {
-        const u = req.usuario;
+    async (req) => {
+      const u = req.usuario;
+
+      const resultado = await transacao(async (c) => {
         const motivo = req.body.motivo.trim();
 
         const { rows } = await c.query(
@@ -495,6 +524,11 @@ export default async function pagamentosRotas(app) {
         });
 
         return { ok: true };
-      }),
+      });
+
+      notificarComanda(app, u, req.params.id, "ESTORNO");
+
+      return resultado;
+    },
   );
 }

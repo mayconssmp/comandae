@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../api";
+import { conectarSocket } from "../socket";
 import { PedirTexto } from "../componentes/modal";
 import { reais } from "../formatar";
 import Cabecalho from "../componentes/Cabecalho";
@@ -179,6 +180,7 @@ export default function Comanda({ id, usuario, aoVoltar, aoFechar }) {
       api(`/comandas/${id}`)
         .then((c) => {
           setComanda(c);
+          setErro("");
           return c;
         })
         .catch((e) => setErro(e.message)),
@@ -188,6 +190,27 @@ export default function Comanda({ id, usuario, aoVoltar, aoFechar }) {
   useEffect(() => {
     recarregar();
   }, [recarregar]);
+
+  useEffect(() => {
+    const socket = conectarSocket();
+
+    if (!socket) return;
+
+    const atualizar = (evento) => {
+      if (Number(evento.comanda_id) === Number(id)) {
+        recarregar();
+      }
+    };
+
+    socket.on("comandas:atualizar", atualizar);
+
+    socket.on("connect", recarregar);
+
+    return () => {
+      socket.off("comandas:atualizar", atualizar);
+      socket.off("connect", recarregar);
+    };
+  }, [id, recarregar]);
 
   useEffect(() => {
     api("/produtos")
