@@ -6,39 +6,33 @@ const ITENS = [
     id: "comandas",
     nome: "Comandas",
     descricao: "Atender clientes e lançar pedidos",
-    icone: "clipboard-list",
     principal: true,
   },
   {
     id: "caixa",
     nome: "Caixa",
     descricao: "Abertura, movimentações e fechamento",
-    icone: "wallet",
     principal: true,
   },
   {
     id: "painel",
     nome: "Painel",
     descricao: "Acompanhar vendas e desempenho",
-    icone: "chart-no-axes-combined",
   },
   {
     id: "historico",
     nome: "Histórico",
     descricao: "Consultar atividades e operações",
-    icone: "history",
   },
   {
     id: "produtos",
     nome: "Produtos",
     descricao: "Gerenciar cardápio e preços",
-    icone: "utensils",
   },
   {
     id: "funcionarios",
     nome: "Funcionários",
     descricao: "Gerenciar acessos e PINs",
-    icone: "users",
   },
 ];
 
@@ -50,78 +44,74 @@ export default function Inicio({ usuario, loja, aoIr, aoSair }) {
   );
 
   return (
-    <div className="flex h-dvh flex-col overflow-hidden bg-fundo text-tinta">
+    <div className="flex h-dvh flex-col overflow-hidden bg-[#FFF8ED] text-[#422719]">
       <Cabecalho
         titulo="Comandaê"
         subtitulo={`${loja.nome} · ${usuario.nome}`}
       />
 
       <main className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-6">
-        <section className="mb-6">
-          <p className="text-sm font-medium text-mudo">
+        <section className="mb-7">
+          <p className="text-sm font-medium text-[#99745B]">
             Olá, {usuario.nome.split(" ")[0]}
           </p>
 
-          <h1 className="mt-1 text-2xl font-bold tracking-tight">
+          <h1 className="mt-1 text-2xl font-bold tracking-tight text-[#422719]">
             O que vamos fazer hoje?
           </h1>
 
-          <p className="mt-1 text-sm text-mudo">
-            Acesse uma das áreas do estabelecimento.
+          <p className="mt-2 text-sm text-[#99745B]">
+            Selecione uma área para continuar.
           </p>
         </section>
 
         <section>
-          <div className="mb-3 flex items-center justify-between">
-            <h2 className="text-sm font-bold uppercase tracking-wider text-mudo">
+          <div className="mb-4 flex items-center justify-between">
+            <h2 className="text-sm font-bold uppercase tracking-wider text-[#99745B]">
               Menu principal
             </h2>
 
-            <span className="text-xs text-mudo">{itens.length} opções</span>
+            <span className="text-xs text-[#99745B]">
+              {itens.length} opções
+            </span>
           </div>
 
-          <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3">
             {itens.map((item) => (
               <button
                 key={item.id}
                 type="button"
                 onClick={() => aoIr(item.id)}
-                className={`group flex min-h-36 flex-col items-start justify-between rounded-2xl border p-4 text-left transition-colors active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-destaque ${
+                className={`flex min-h-32 flex-col justify-center rounded-2xl border-2 p-5 text-left shadow-sm transition-all active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C94E22] ${
                   item.principal
-                    ? "border-destaque/30 bg-cartao"
-                    : "border-linha bg-cartao"
+                    ? "border-[#D85A27] bg-[#D85A27] text-white hover:bg-[#BD461D]"
+                    : "border-[#F0D9B9] bg-white text-[#422719] hover:border-[#E9A44B] hover:bg-[#FFF1D9]"
                 }`}
               >
-                <div className="flex w-full items-start justify-between gap-2">
-                  <span
-                    className={`flex size-11 items-center justify-center rounded-xl ${
-                      item.principal
-                        ? "bg-destaque/10 text-destaque"
-                        : "bg-fundo text-tinta"
-                    }`}
-                  >
-                    <icon name={item.icone} size="xl" />
-                  </span>
+                <h3 className="text-lg font-bold">{item.nome}</h3>
 
-                  <span className="mt-1 text-lg text-mudo transition-transform group-active:translate-x-0.5">
-                    →
-                  </span>
-                </div>
+                <p
+                  className={`mt-2 text-sm leading-relaxed ${
+                    item.principal ? "text-orange-100" : "text-[#99745B]"
+                  }`}
+                >
+                  {item.descricao}
+                </p>
 
-                <div className="mt-5">
-                  <h3 className="text-base font-bold">{item.nome}</h3>
-
-                  <p className="mt-1 text-xs leading-relaxed text-mudo">
-                    {item.descricao}
-                  </p>
-                </div>
+                <span
+                  className={`mt-3 text-sm font-semibold ${
+                    item.principal ? "text-white" : "text-[#C94E22]"
+                  }`}
+                >
+                  Acessar →
+                </span>
               </button>
             ))}
           </div>
         </section>
       </main>
 
-      <footer className="shrink-0 border-t border-linha bg-fundo p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+      <footer className="shrink-0 border-t border-[#F0D9B9] bg-[#FFF8ED] p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
         <Botao
           variante="secundario"
           className="h-12 w-full text-base"
