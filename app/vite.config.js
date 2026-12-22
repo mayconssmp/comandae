@@ -16,15 +16,15 @@ export default defineConfig({
     tailwindcss(),
     VitePWA({
       registerType: "autoUpdate",
-      includeAssets: ["favicon.svg"],
+      includeAssets: ["favicon.png"],
 
       manifest: {
         id: "/",
         name: "Comandaê",
         short_name: "Comandaê",
         description: "Sistema de gerenciamento de comandas e pagamentos.",
-        theme_color: "#f5eee3",
-        background_color: "#f5eee3",
+        theme_color: "#38332F",
+        background_color: "#C9BFB3",
         display: "standalone",
         orientation: "portrait",
         start_url: "/",
@@ -32,9 +32,9 @@ export default defineConfig({
         lang: "pt-BR",
         icons: [
           {
-            src: "/favicon.svg",
+            src: "/favicon.png",
             sizes: "any",
-            type: "image/svg+xml",
+            type: "image/png",
             purpose: "any",
           },
         ],
