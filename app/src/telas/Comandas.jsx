@@ -7,7 +7,13 @@ import Cabecalho from "../componentes/Cabecalho";
 const FILTROS = ["Todas", "Mesa", "Nome", "Delivery"];
 const TIPOS = ["MESA", "NOME", "DELIVERY"];
 
-export default function Comandas({ usuario, aoAbrir, aoVoltar, aoSair }) {
+export default function Comandas({
+  usuario,
+  aoAbrir,
+  aoVoltar,
+  aoSair,
+  aoVendaRapida,
+}) {
   const [lista, setLista] = useState([]);
   const [filtro, setFiltro] = useState("Todas");
   const [novo, setNovo] = useState(false);
@@ -89,9 +95,7 @@ export default function Comandas({ usuario, aoAbrir, aoVoltar, aoSair }) {
     Number(c.falta_centavos ?? Math.max(0, valorDevido(c) - valorPago(c)));
 
   const totalAberto = lista.reduce((soma, c) => soma + valorDevido(c), 0);
-
   const totalPago = lista.reduce((soma, c) => soma + valorPago(c), 0);
-
   const faltaReceber = lista.reduce((soma, c) => soma + valorFalta(c), 0);
 
   return (
@@ -305,26 +309,38 @@ export default function Comandas({ usuario, aoAbrir, aoVoltar, aoSair }) {
       </main>
 
       <footer className="shrink-0 border-t-2 border-bege bg-creme p-4">
-        <button
-          type="button"
-          onClick={() => {
-            setNovo((v) => !v);
-            setErro("");
-          }}
-          className="h-14 w-full rounded-2xl bg-laranja text-lg font-bold shadow-sm"
-        >
-          {novo ? "Fechar formulário" : "+ Nova comanda"}
-        </button>
+        <div className="flex flex-col gap-2">
+          {aoVendaRapida && (
+            <button
+              type="button"
+              onClick={aoVendaRapida}
+              className="h-14 w-full rounded-2xl border-2 border-marrom bg-white text-lg font-bold shadow-sm active:bg-bege"
+            >
+              ⚡ Venda rápida
+            </button>
+          )}
 
-        {aoSair && (
           <button
             type="button"
-            onClick={aoSair}
-            className="mt-2 h-11 w-full rounded-2xl border-2 border-marrom bg-bege font-bold"
+            onClick={() => {
+              setNovo((v) => !v);
+              setErro("");
+            }}
+            className="h-14 w-full rounded-2xl bg-laranja text-lg font-bold shadow-sm"
           >
-            Sair
+            {novo ? "Fechar formulário" : "+ Nova comanda"}
           </button>
-        )}
+
+          {aoSair && (
+            <button
+              type="button"
+              onClick={aoSair}
+              className="mt-1 h-11 w-full rounded-2xl border-2 border-marrom bg-bege font-bold"
+            >
+              Sair
+            </button>
+          )}
+        </div>
       </footer>
     </div>
   );

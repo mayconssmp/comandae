@@ -5,6 +5,14 @@ import { registrarAtividade } from "../auditoria.js";
 const erro = (status, mensagem) =>
   Object.assign(new Error(mensagem), { statusCode: status });
 
+async function exigirAdminOuVendedor(req, reply) {
+  if (!["ADMIN", "VENDEDOR"].includes(req.usuario.nivel_acesso)) {
+    return reply.code(403).send({
+      erro: "apenas administrador ou vendedor pode realizar venda rápida",
+    });
+  }
+}
+
 const paramsId = {
   type: "object",
   required: ["id"],
@@ -287,9 +295,13 @@ async function processar(
 export default async function pagamentosRotas(app) {
   const admin = { preHandler: [app.autenticar, exigirAdmin] };
 
+  const adminOuVendedor = {
+    preHandler: [app.autenticar, exigirAdminOuVendedor],
+  };
+
   app.post(
     "/venda-rapida",
-    { ...admin, schema: { body: corpoVenda } },
+    { ...adminOuVendedor, schema: { body: corpoVenda } },
     async (req) => {
       const u = req.usuario;
       const { itens, pagamentos, desconto_centavos = 0 } = req.body;

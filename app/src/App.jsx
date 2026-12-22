@@ -135,6 +135,7 @@ export default function App() {
     <Comandas
       usuario={usuario}
       aoAbrir={(id) => setTela({ nome: "comanda", id })}
+      aoVendaRapida={() => setTela({ nome: "venda" })}
       aoVoltar={admin ? casa : undefined}
       aoSair={admin ? undefined : sair}
     />
