@@ -14,6 +14,29 @@ const METODOS = [
 
 const nomeMetodo = (m) => METODOS.find(([k]) => k === m)?.[1] ?? m;
 
+function ResumoValor({ titulo, valor, destaque = false }) {
+  return (
+    <div className="flex flex-col gap-1">
+      <span
+        className={
+          destaque ? "text-sm text-[#D4A47F]" : "text-xs text-[#C9BFB3]"
+        }
+      >
+        {titulo}
+      </span>
+      <strong
+        className={
+          destaque
+            ? "text-3xl font-bold text-[#F0E7DC]"
+            : "text-base font-semibold text-[#F0E7DC]"
+        }
+      >
+        {reais(valor)}
+      </strong>
+    </div>
+  );
+}
+
 export default function FecharConta({ id, aoVoltar, aoConcluir }) {
   const [comanda, setComanda] = useState(null);
   const [desconto, setDesconto] = useState("");
@@ -54,21 +77,60 @@ export default function FecharConta({ id, aoVoltar, aoConcluir }) {
 
   if (fechada) {
     return (
-      <div className="flex min-h-screen flex-col bg-[#C9BFB3] text-[#38332F]">
-        <Cabecalho
-          titulo="Conta fechada"
-          subtitulo={reais(fechada.total_centavos)}
-        />
+      <div className="flex min-h-dvh flex-col bg-[#C9BFB3] text-[#38332F]">
+        <Cabecalho titulo="Conta fechada" subtitulo={comanda?.identificador} />
 
-        <main className="flex flex-1 p-6">
-          <Aviso tipo="ok">Conta quitada e fechada.</Aviso>
+        <main className="flex flex-1 items-center justify-center p-5">
+          <section className="w-full max-w-md overflow-hidden rounded-2xl border border-[#B5A899] bg-[#E9E0D5] shadow-sm">
+            <div className="flex flex-col items-center bg-[#38332F] px-6 py-10 text-center text-[#F0E7DC]">
+              <div className="mb-5 flex h-16 w-16 items-center justify-center rounded-full border border-[#A66C48] bg-[#51463E]">
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  className="h-8 w-8 text-[#D4A47F]"
+                >
+                  <path
+                    d="m5 12 4 4L19 6"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+              </div>
+
+              <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#D4A47F]">
+                Operação concluída
+              </p>
+
+              <h2 className="mt-2 text-2xl font-bold">Conta quitada</h2>
+
+              <p className="mt-2 text-sm text-[#C9BFB3]">
+                O fechamento foi realizado com sucesso.
+              </p>
+            </div>
+
+            <div className="space-y-3 p-6">
+              <div className="flex items-center justify-between border-b border-[#B5A899] pb-3">
+                <span className="text-sm text-[#665D54]">Comanda</span>
+                <strong>{comanda?.identificador}</strong>
+              </div>
+
+              <div className="flex items-center justify-between">
+                <span className="text-sm text-[#665D54]">Total recebido</span>
+                <strong className="text-xl text-[#657B55]">
+                  {reais(fechada.total_centavos)}
+                </strong>
+              </div>
+            </div>
+
+            <div className="border-t border-[#B5A899] p-4">
+              <Botao className="w-full" onClick={aoConcluir}>
+                Voltar às comandas
+              </Botao>
+            </div>
+          </section>
         </main>
-
-        <footer className="sticky bottom-0 border-t border-[#B5A899] bg-[#C9BFB3] p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
-          <Botao className="w-full" onClick={aoConcluir}>
-            Voltar às comandas
-          </Botao>
-        </footer>
       </div>
     );
   }
@@ -76,17 +138,18 @@ export default function FecharConta({ id, aoVoltar, aoConcluir }) {
   if (!comanda) {
     return (
       <div className="flex min-h-dvh items-center justify-center bg-[#C9BFB3] p-6 text-[#38332F]">
-        <p className="text-center font-semibold">{erro || "Carregando..."}</p>
+        <p className="text-center font-semibold">
+          {erro || "Carregando conta..."}
+        </p>
       </div>
     );
   }
 
   const descontoC = desconto.trim() ? paraCentavos(desconto) : 0;
-
   const aPagar = Math.max(0, comanda.total_centavos - (descontoC ?? 0));
-
   const pago = comanda.pago_centavos ?? 0;
   const falta = aPagar - pago;
+  const pagamentos = comanda.pagamentos ?? [];
 
   async function registrar() {
     setErro("");
@@ -172,6 +235,17 @@ export default function FecharConta({ id, aoVoltar, aoConcluir }) {
 
   async function fechar() {
     setErro("");
+
+    if (descontoC === null) {
+      return setErro("Desconto inválido");
+    }
+
+    if (falta !== 0) {
+      return setErro(
+        "A conta precisa estar totalmente quitada para ser fechada.",
+      );
+    }
+
     setEnviando(true);
 
     try {
@@ -179,7 +253,7 @@ export default function FecharConta({ id, aoVoltar, aoConcluir }) {
         await api(`/comandas/${id}/fechar`, {
           metodo: "POST",
           corpo: {
-            desconto_centavos: descontoC ?? 0,
+            desconto_centavos: descontoC,
           },
         }),
       );
@@ -191,37 +265,75 @@ export default function FecharConta({ id, aoVoltar, aoConcluir }) {
   }
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#C9BFB3] text-[#38332F]">
+    <div className="flex min-h-dvh flex-col bg-[#C9BFB3] text-[#38332F]">
       <Cabecalho
         titulo="Fechar conta"
         subtitulo={comanda.identificador}
         aoVoltar={aoVoltar}
       />
 
-      <main className="flex flex-1 flex-col gap-4 p-4 sm:p-6">
-        <div className="rounded-2xl border border-[#51463E] bg-[#38332F] p-5 text-center text-[#F0E7DC] shadow-sm">
-          <p className="text-sm text-[#C9BFB3]">Falta pagar</p>
+      <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-5 p-4 pb-6 sm:p-6">
+        <section className="overflow-hidden rounded-2xl border border-[#51463E] bg-[#38332F] shadow-sm">
+          <div className="p-5 sm:p-6">
+            <div className="mb-5 flex items-center justify-between gap-3">
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#D4A47F]">
+                  Resumo da conta
+                </p>
+                <h2 className="mt-1 text-lg font-bold text-[#F0E7DC]">
+                  {comanda.identificador}
+                </h2>
+              </div>
 
-          <p className="text-4xl font-bold">{reais(Math.max(0, falta))}</p>
+              <span className="rounded-full border border-[#A66C48] px-3 py-1 text-xs font-semibold text-[#D4A47F]">
+                {falta > 0 ? "Em aberto" : falta === 0 ? "Quitada" : "Revisar"}
+              </span>
+            </div>
 
-          <p className="mt-1 text-sm text-[#C9BFB3]">
-            Total {reais(aPagar)}
-            {pago > 0 && ` · pago ${reais(pago)}`}
-          </p>
-        </div>
+            <div className="rounded-xl bg-[#51463E] p-4">
+              <p className="text-sm text-[#D4A47F]">Falta pagar</p>
+              <p className="mt-1 text-3xl font-bold tracking-tight text-[#F0E7DC] sm:text-4xl">
+                {reais(Math.max(0, falta))}
+              </p>
+              <div className="mt-4 h-1.5 overflow-hidden rounded-full bg-[#76675B]">
+                <div
+                  className="h-full rounded-full bg-[#C1845C] transition-all"
+                  style={{
+                    width: `${aPagar > 0 ? Math.min(100, (pago / aPagar) * 100) : 100}%`,
+                  }}
+                />
+              </div>
+            </div>
+
+            <div className="mt-5 grid grid-cols-2 gap-4">
+              <ResumoValor titulo="Total da conta" valor={aPagar} />
+              <ResumoValor titulo="Já pago" valor={pago} />
+            </div>
+          </div>
+        </section>
 
         {falta < 0 && (
-          <Aviso>O desconto deixa a conta abaixo do que já foi pago.</Aviso>
+          <Aviso>
+            O desconto deixou o total abaixo do valor já pago. Ajuste o desconto
+            antes de fechar a conta.
+          </Aviso>
         )}
 
         {falta > 0 && (
-          <>
-            <div className="grid grid-cols-4 gap-2">
+          <section className="rounded-2xl border border-[#B5A899] bg-[#E9E0D5] p-4 shadow-sm sm:p-5">
+            <div className="mb-4">
+              <h2 className="font-bold">Registrar pagamento</h2>
+              <p className="mt-1 text-sm text-[#665D54]">
+                Escolha como o cliente está pagando.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
               {METODOS.map(([k, nome]) => (
                 <Chip
                   key={k}
                   ativo={metodo === k}
-                  className="px-0 text-sm"
+                  className="justify-center py-3"
                   onClick={() => setMetodo(k)}
                 >
                   {nome}
@@ -229,64 +341,106 @@ export default function FecharConta({ id, aoVoltar, aoConcluir }) {
               ))}
             </div>
 
-            <Campo
-              rotulo="Valor"
-              inputMode="decimal"
-              value={valor}
-              placeholder={`vazio = ${reais(falta)}`}
-              onChange={(e) => setValor(e.target.value)}
-            />
+            <div className="mt-4">
+              <Campo
+                rotulo="Valor do pagamento"
+                inputMode="decimal"
+                value={valor}
+                placeholder={`Vazio para pagar ${reais(falta)}`}
+                onChange={(e) => setValor(e.target.value)}
+              />
+            </div>
 
             {metodo === "DINHEIRO" && (
-              <Campo
-                rotulo="Recebido em dinheiro"
-                inputMode="decimal"
-                value={recebido}
-                onChange={(e) => setRecebido(e.target.value)}
-              />
+              <div className="mt-3">
+                <Campo
+                  rotulo="Valor recebido em dinheiro"
+                  inputMode="decimal"
+                  value={recebido}
+                  placeholder="Vazio para valor exato"
+                  onChange={(e) => setRecebido(e.target.value)}
+                />
+              </div>
             )}
-          </>
+
+            <p className="mt-3 text-xs text-[#665D54]">
+              {metodo === "DINHEIRO"
+                ? "Informe quanto o cliente entregou para calcular o troco."
+                : "O pagamento será registrado no método selecionado."}
+            </p>
+          </section>
         )}
 
-        {mostrarDesconto ? (
-          <Campo
-            rotulo="Desconto em reais"
-            inputMode="decimal"
-            value={desconto}
-            onChange={(e) => setDesconto(e.target.value)}
-          />
-        ) : (
+        <section className="rounded-2xl border border-[#B5A899] bg-[#E9E0D5] p-4 shadow-sm sm:p-5">
           <button
-            onClick={() => setMostrarDesconto(true)}
-            className="self-start text-sm font-bold text-[#895337] underline decoration-[#A66C48] underline-offset-4"
+            type="button"
+            onClick={() => setMostrarDesconto(!mostrarDesconto)}
+            className="flex w-full items-center justify-between gap-3 text-left"
           >
-            Aplicar desconto
+            <div>
+              <h2 className="font-bold">Desconto</h2>
+              <p className="mt-1 text-sm text-[#665D54]">
+                {desconto.trim()
+                  ? `Desconto aplicado: ${desconto}`
+                  : "Adicionar desconto à conta"}
+              </p>
+            </div>
+
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[#B5A899] text-[#895337]">
+              {mostrarDesconto ? "−" : "+"}
+            </span>
           </button>
-        )}
 
-        {(comanda.pagamentos ?? []).length > 0 && (
-          <section className="overflow-hidden rounded-2xl border border-[#B5A899] bg-[#E9E0D5] p-4 shadow-sm">
-            <h2 className="mb-3 font-bold">Pagamentos registrados</h2>
+          {mostrarDesconto && (
+            <div className="mt-4 border-t border-[#B5A899] pt-4">
+              <Campo
+                rotulo="Valor do desconto em reais"
+                inputMode="decimal"
+                value={desconto}
+                placeholder="0,00"
+                onChange={(e) => setDesconto(e.target.value)}
+              />
+              <p className="mt-2 text-xs text-[#665D54]">
+                O desconto será considerado no total da conta.
+              </p>
+            </div>
+          )}
+        </section>
 
-            <ul className="flex flex-col divide-y divide-[#B5A899] text-sm">
-              {comanda.pagamentos.map((p) => (
+        {pagamentos.length > 0 && (
+          <section className="overflow-hidden rounded-2xl border border-[#B5A899] bg-[#E9E0D5] shadow-sm">
+            <div className="border-b border-[#B5A899] px-4 py-4 sm:px-5">
+              <h2 className="font-bold">Pagamentos registrados</h2>
+              <p className="mt-1 text-sm text-[#665D54]">
+                {pagamentos.length}{" "}
+                {pagamentos.length === 1
+                  ? "pagamento registrado"
+                  : "pagamentos registrados"}
+              </p>
+            </div>
+
+            <ul className="divide-y divide-[#B5A899]">
+              {pagamentos.map((p) => (
                 <li
                   key={p.id}
-                  className="flex items-center justify-between gap-3 py-3"
+                  className="flex items-center justify-between gap-3 px-4 py-4 sm:px-5"
                 >
                   <div className="min-w-0">
                     <p className="font-semibold">{nomeMetodo(p.metodo)}</p>
-
-                    <p className="text-[#665D54]">
+                    <p className="mt-1 text-sm text-[#665D54]">
                       {reais(p.valor_centavos)}
-                      {p.troco_centavos > 0 &&
-                        ` · troco ${reais(p.troco_centavos)}`}
                     </p>
+                    {p.troco_centavos > 0 && (
+                      <p className="mt-1 text-xs text-[#657B55]">
+                        Troco: {reais(p.troco_centavos)}
+                      </p>
+                    )}
                   </div>
 
                   <button
+                    type="button"
                     onClick={() => setEstornando(p)}
-                    className="shrink-0 font-bold text-[#A34F43] underline decoration-[#A34F43] underline-offset-4"
+                    className="shrink-0 rounded-lg border border-[#A34F43]/30 px-3 py-2 text-sm font-semibold text-[#963F35] transition hover:bg-[#F1DFDA]"
                   >
                     Estornar
                   </button>
@@ -297,21 +451,25 @@ export default function FecharConta({ id, aoVoltar, aoConcluir }) {
         )}
       </main>
 
-      <footer className="sticky bottom-0 flex flex-col gap-2 border-t border-[#B5A899] bg-[#C9BFB3] p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
-        <Aviso>{erro}</Aviso>
-        <Aviso tipo="ok">{aviso}</Aviso>
+      <footer className="sticky bottom-0 z-10 border-t border-[#B5A899] bg-[#C9BFB3]/95 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] backdrop-blur-sm">
+        <div className="mx-auto flex w-full max-w-3xl flex-col gap-2">
+          {erro && <Aviso>{erro}</Aviso>}
+          {aviso && <Aviso tipo="ok">{aviso}</Aviso>}
 
-        {falta > 0 && (
-          <Botao className="w-full" disabled={enviando} onClick={registrar}>
-            {enviando ? "Salvando..." : "Registrar pagamento"}
-          </Botao>
-        )}
+          {falta > 0 && (
+            <Botao className="w-full" disabled={enviando} onClick={registrar}>
+              {enviando
+                ? "Salvando..."
+                : `Registrar pagamento · ${reais(falta)}`}
+            </Botao>
+          )}
 
-        {falta === 0 && aPagar > 0 && (
-          <Botao className="w-full" disabled={enviando} onClick={fechar}>
-            {enviando ? "Fechando..." : "Fechar conta"}
-          </Botao>
-        )}
+          {falta === 0 && aPagar > 0 && (
+            <Botao className="w-full" disabled={enviando} onClick={fechar}>
+              {enviando ? "Fechando..." : "Confirmar fechamento da conta"}
+            </Botao>
+          )}
+        </div>
       </footer>
 
       {estornando && (
