@@ -7,12 +7,19 @@ import { Modal } from "../componentes/modal";
 import { Aviso, Botao, Campo, Cartao, Chip } from "../componentes/ui";
 
 const FILTROS = ["Todas", "Mesa", "Nome", "Delivery"];
+
 const TIPOS = [
   ["MESA", "Mesa"],
   ["NOME", "Nome"],
   ["DELIVERY", "Delivery"],
 ];
-const ROTULOS = { MESA: "Mesa", NOME: "Por nome", DELIVERY: "Delivery" };
+
+const ROTULOS = {
+  MESA: "Mesa",
+  NOME: "Por nome",
+  DELIVERY: "Delivery",
+};
+
 const CAMPO = {
   MESA: ["Identificação da mesa", "Ex.: Mesa 03"],
   NOME: ["Nome do cliente", "Ex.: Carlos"],
@@ -41,6 +48,7 @@ export default function Comandas({
     const ler = async () => {
       try {
         const dados = await api("/comandas");
+
         if (ativo) {
           setLista(dados);
           setErro("");
@@ -59,6 +67,7 @@ export default function Comandas({
 
     return () => {
       ativo = false;
+
       if (socket) {
         socket.off("comandas:atualizar", ler);
         socket.off("connect", ler);
@@ -89,6 +98,7 @@ export default function Comandas({
         metodo: "POST",
         corpo: { tipo, identificador: identificador.trim() },
       });
+
       aoAbrir(c.id);
     } catch (e) {
       setErro(e.message);
@@ -116,13 +126,15 @@ export default function Comandas({
     Number(c.falta_centavos ?? Math.max(0, valorDevido(c) - valorPago(c)));
 
   const totalAberto = lista.reduce((soma, c) => soma + valorDevido(c), 0);
+
   const totalPago = lista.reduce((soma, c) => soma + valorPago(c), 0);
+
   const faltaReceber = lista.reduce((soma, c) => soma + valorFalta(c), 0);
 
   const [rotuloCampo, exemplo] = CAMPO[tipo];
 
   return (
-    <div className="flex h-dvh flex-col overflow-hidden bg-fundo text-tinta">
+    <div className="flex h-dvh flex-col overflow-hidden bg-[#C9BFB3] text-[#38332F]">
       <Cabecalho
         titulo="Comandas"
         subtitulo={`${usuario.nome} · ${usuario.nivel_acesso}`}
@@ -130,31 +142,37 @@ export default function Comandas({
       />
 
       <main className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4">
-        <div className="grid grid-cols-2 gap-3">
-          <Cartao className="p-3">
-            <p className="text-sm text-mudo">Comandas abertas</p>
-            <p className="mt-1 text-2xl font-bold">{lista.length}</p>
+        <section className="grid grid-cols-2 gap-3">
+          <Cartao className="border-[#B5A899] bg-[#E9E0D5] p-3">
+            <p className="text-sm font-medium text-[#665D54]">
+              Comandas abertas
+            </p>
+            <p className="mt-1 text-2xl font-bold text-[#38332F]">
+              {lista.length}
+            </p>
           </Cartao>
 
-          <Cartao className="p-3">
-            <p className="text-sm text-mudo">Total a pagar</p>
-            <p className="mt-1 text-2xl font-bold">{reais(totalAberto)}</p>
+          <Cartao className="border-[#B5A899] bg-[#E9E0D5] p-3">
+            <p className="text-sm font-medium text-[#665D54]">Total a pagar</p>
+            <p className="mt-1 text-2xl font-bold text-[#38332F]">
+              {reais(totalAberto)}
+            </p>
           </Cartao>
 
-          <Cartao className="p-3">
-            <p className="text-sm text-mudo">Já recebido</p>
-            <p className="mt-1 text-xl font-bold text-sucesso">
+          <Cartao className="border-[#B5A899] bg-[#E9E0D5] p-3">
+            <p className="text-sm font-medium text-[#665D54]">Já recebido</p>
+            <p className="mt-1 text-xl font-bold text-[#657B55]">
               {reais(totalPago)}
             </p>
           </Cartao>
 
-          <Cartao className="p-3">
-            <p className="text-sm text-mudo">Em aberto</p>
-            <p className="mt-1 text-xl font-bold text-erro">
+          <Cartao className="border-[#B5A899] bg-[#E9E0D5] p-3">
+            <p className="text-sm font-medium text-[#665D54]">Em aberto</p>
+            <p className="mt-1 text-xl font-bold text-[#A34F43]">
               {reais(faltaReceber)}
             </p>
           </Cartao>
-        </div>
+        </section>
 
         <div className="flex w-full min-w-0 shrink-0 items-center gap-2 overflow-x-auto pb-2">
           {FILTROS.map((f) => (
@@ -174,9 +192,12 @@ export default function Comandas({
 
         <section className="flex flex-col gap-3">
           {visiveis.length === 0 ? (
-            <Cartao className="border-dashed py-10 text-center">
-              <p className="font-bold">Nenhuma comanda encontrada</p>
-              <p className="mt-1 text-sm text-mudo">
+            <Cartao className="border-dashed border-[#B5A899] bg-[#E9E0D5] py-10 text-center">
+              <p className="font-bold text-[#38332F]">
+                Nenhuma comanda encontrada
+              </p>
+
+              <p className="mt-1 text-sm text-[#665D54]">
                 {filtro === "Todas"
                   ? "Abra uma nova comanda para começar."
                   : "Não existem comandas abertas neste filtro."}
@@ -193,32 +214,37 @@ export default function Comandas({
                   key={c.id}
                   type="button"
                   onClick={() => aoAbrir(c.id)}
-                  className="w-full rounded-2xl border border-linha bg-cartao p-4 text-left text-tinta transition active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-destaque"
+                  className="w-full rounded-2xl border border-[#B5A899] bg-[#E9E0D5] p-4 text-left text-[#38332F] shadow-sm transition-all hover:border-[#A66C48] hover:bg-[#DFD2C4] active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C1845C]"
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
                       <p className="truncate text-lg font-bold">
                         {c.identificador}
                       </p>
-                      <p className="mt-0.5 text-sm text-mudo">
+
+                      <p className="mt-0.5 text-sm text-[#665D54]">
                         {ROTULOS[c.tipo]} · {c.itens}{" "}
                         {c.itens === 1 ? "item" : "itens"} · {c.aberta_por}
                       </p>
                     </div>
 
-                    <p className="shrink-0 text-lg font-bold">
+                    <p className="shrink-0 text-lg font-bold text-[#38332F]">
                       {reais(valorDevido(c))}
                     </p>
                   </div>
 
-                  <div className="mt-3 flex items-center justify-between border-t border-linha pt-3 text-sm">
-                    <span className="text-mudo">
+                  <div className="mt-3 flex items-center justify-between gap-2 border-t border-[#B5A899] pt-3 text-sm">
+                    <span className="text-[#665D54]">
                       {pago > 0 ? `Pago ${reais(pago)}` : "Nada pago"}
                       {desconto > 0 && ` · desconto ${reais(desconto)}`}
                     </span>
 
                     <strong
-                      className={falta > 0 ? "text-erro" : "text-sucesso"}
+                      className={
+                        falta > 0
+                          ? "shrink-0 text-[#A34F43]"
+                          : "shrink-0 text-[#657B55]"
+                      }
                     >
                       {falta > 0 ? `Falta ${reais(falta)}` : "Quitada"}
                     </strong>
@@ -230,7 +256,7 @@ export default function Comandas({
         </section>
       </main>
 
-      <footer className="shrink-0 border-t border-linha bg-fundo p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+      <footer className="shrink-0 border-t border-[#B5A899] bg-[#C9BFB3] p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
         <div className="flex flex-col gap-2">
           <Botao className="w-full" onClick={abrirNovo}>
             Nova comanda
@@ -264,7 +290,7 @@ export default function Comandas({
 
       {novo && (
         <Modal titulo="Nova comanda" posicao="centro" aoFechar={fecharNovo}>
-          <p className="-mt-2 mb-4 text-sm text-mudo">
+          <p className="-mt-2 mb-4 text-sm text-[#665D54]">
             Escolha o tipo e informe a identificação.
           </p>
 

@@ -27,9 +27,7 @@ export default function VendaRapida({ aoVoltar }) {
 
   useEffect(() => {
     api("/produtos")
-      .then((p) => {
-        setProdutos(p);
-      })
+      .then(setProdutos)
       .catch((e) => setErro(e.message));
   }, []);
 
@@ -133,14 +131,14 @@ export default function VendaRapida({ aoVoltar }) {
   }
 
   return (
-    <div className="flex min-h-screen flex-col bg-creme text-marrom">
+    <div className="flex min-h-screen flex-col bg-[#C9BFB3] text-[#38332F]">
       <Cabecalho
         titulo="Venda rápida"
-        subtitulo="Adicione os produtos e receba o pagamento"
+        subtitulo="Ponto de venda"
         aoVoltar={aoVoltar}
       />
 
-      <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-4 p-3 pb-6 sm:p-5">
+      <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-4 px-3 py-4 pb-8 sm:px-5">
         {ultima && (
           <Aviso tipo="ok">
             Venda de {reais(ultima.total_centavos)} registrada
@@ -151,13 +149,34 @@ export default function VendaRapida({ aoVoltar }) {
 
         {erro && <Aviso tipo="erro">{erro}</Aviso>}
 
+        <section className="rounded-2xl border border-[#51463E] bg-[#38332F] p-4 text-[#F0E7DC]">
+          <p className="text-xs font-semibold uppercase tracking-widest text-[#D4A47F]">
+            Atendimento
+          </p>
+          <div className="mt-1 flex items-end justify-between gap-3">
+            <div>
+              <h2 className="text-xl font-bold">Nova venda</h2>
+              <p className="mt-1 text-sm text-[#C9BFB3]">
+                Selecione os produtos para adicionar ao carrinho.
+              </p>
+            </div>
+            <div className="shrink-0 rounded-xl bg-[#51463E] px-3 py-2 text-center">
+              <p className="text-xs text-[#D4C2B0]">Itens</p>
+              <p className="text-xl font-bold text-[#D4A47F]">
+                {quantidadeTotal}
+              </p>
+            </div>
+          </div>
+        </section>
+
         <div className="relative">
           <input
             type="search"
             value={pesquisa}
             onChange={(e) => setPesquisa(e.target.value)}
             placeholder="Buscar produto..."
-            className="h-12 w-full rounded-xl border border-borda bg-bege px-4 text-base text-marrom outline-none focus:border-laranja-escuro"
+            aria-label="Buscar produto"
+            className="h-12 w-full rounded-xl border border-[#B5A899] bg-[#E9E0D5] px-4 text-base text-[#38332F] outline-none placeholder:text-[#82766B] focus:border-[#A66C48] focus:ring-2 focus:ring-[#A66C48]/20"
           />
         </div>
 
@@ -177,71 +196,83 @@ export default function VendaRapida({ aoVoltar }) {
           ))}
         </div>
 
-        <div className="flex items-center justify-between">
-          <h2 className="font-bold">Produtos</h2>
-
-          <span className="text-sm opacity-70">
+        <div className="flex items-center justify-between gap-3 px-1">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-wider text-[#A66C48]">
+              Cardápio
+            </p>
+            <h2 className="text-lg font-bold text-[#38332F]">Produtos</h2>
+          </div>
+          <span className="rounded-lg bg-[#DFD2C4] px-3 py-1.5 text-xs font-semibold text-[#665D54]">
             {produtosFiltrados.length} encontrados
           </span>
         </div>
 
         {produtosFiltrados.length === 0 ? (
-          <div className="rounded-2xl border border-borda bg-bege p-8 text-center">
-            <p className="font-bold">Nenhum produto encontrado</p>
-            <p className="mt-1 text-sm opacity-70">
+          <div className="rounded-2xl border border-[#B5A899] bg-[#E9E0D5] p-8 text-center">
+            <p className="font-bold text-[#38332F]">
+              Nenhum produto encontrado
+            </p>
+            <p className="mt-1 text-sm text-[#665D54]">
               Tente outro nome ou categoria.
             </p>
           </div>
         ) : (
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
+          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4">
             {produtosFiltrados.map((p) => {
               const qtd = carrinho[p.id] ?? 0;
 
               return (
                 <div
                   key={p.id}
-                  className={`flex min-h-32 flex-col justify-between rounded-2xl border p-3 ${
+                  className={`flex min-h-36 flex-col justify-between rounded-2xl border p-3 transition ${
                     qtd > 0
-                      ? "border-laranja-escuro bg-laranja"
-                      : "border-borda bg-bege"
-                  }`}
+                      ? "border-[#895337] bg-[#DFD2C4] shadow-sm"
+                      : "border-[#B5A899] bg-[#E9E0D5]"
+                  } ${!p.disponivel ? "opacity-65" : ""}`}
                 >
                   <button
                     type="button"
                     onClick={() => mudar(p, 1)}
                     disabled={!p.disponivel || enviando}
-                    className="flex flex-1 flex-col items-start justify-between gap-3 text-left disabled:opacity-50"
+                    className="flex flex-1 flex-col items-start justify-between gap-3 text-left disabled:cursor-not-allowed"
                   >
-                    <span className="line-clamp-2 font-bold">{p.nome}</span>
+                    <span className="line-clamp-2 text-sm font-bold leading-snug text-[#38332F]">
+                      {p.nome}
+                    </span>
 
-                    <span className="text-lg font-bold">
+                    <span className="text-lg font-bold text-[#895337]">
                       {reais(p.preco_centavos)}
                     </span>
 
                     {!p.disponivel && (
-                      <span className="text-xs font-bold">Indisponível</span>
+                      <span className="rounded-md bg-[#F1DFDA] px-2 py-1 text-xs font-semibold text-[#963F35]">
+                        Indisponível
+                      </span>
                     )}
                   </button>
 
                   {qtd > 0 && (
-                    <div className="mt-3 flex items-center justify-between border-t border-marrom/20 pt-2">
+                    <div className="mt-3 flex items-center justify-between border-t border-[#B5A899] pt-2">
                       <button
                         type="button"
                         onClick={() => mudar(p, -1)}
                         disabled={enviando}
-                        className="flex h-9 w-9 items-center justify-center rounded-lg bg-creme text-lg font-bold disabled:opacity-50"
+                        className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#38332F] text-xl font-bold text-[#F0E7DC] disabled:opacity-50"
                         aria-label={`Diminuir ${p.nome}`}
                       >
                         −
                       </button>
 
-                      <span className="text-lg font-bold">{qtd}</span>
+                      <span className="text-lg font-bold text-[#38332F]">
+                        {qtd}
+                      </span>
 
                       <button
                         type="button"
                         onClick={() => mudar(p, 1)}
                         disabled={enviando || !p.disponivel}
-                        className="flex h-9 w-9 items-center justify-center rounded-lg bg-creme text-lg font-bold disabled:opacity-50"
+                        className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#38332F] text-xl font-bold text-[#F0E7DC] disabled:opacity-50"
                         aria-label={`Aumentar ${p.nome}`}
                       >
                         +
@@ -255,11 +286,11 @@ export default function VendaRapida({ aoVoltar }) {
         )}
       </main>
 
-      <footer className="sticky bottom-0 z-20 border-t-2 border-bege bg-creme p-3 shadow-lg sm:p-4">
-        <div className="mx-auto flex w-full max-w-5xl flex-col gap-3">
+      <footer className="sticky bottom-0 z-20 border-t border-[#B5A899] bg-[#C9BFB3]/95 p-3 shadow-[0_-8px_24px_rgba(56,51,47,0.12)] backdrop-blur sm:p-4">
+        <div className="mx-auto flex w-full max-w-6xl flex-col gap-3">
           {total === 0 ? (
-            <p className="py-2 text-center text-sm">
-              Toque nos produtos para começar a venda.
+            <p className="py-2 text-center text-sm font-medium text-[#665D54]">
+              Selecione os produtos para iniciar uma venda.
             </p>
           ) : (
             <>
@@ -269,41 +300,45 @@ export default function VendaRapida({ aoVoltar }) {
                   setMostrarCarrinho((v) => !v);
                   setDinheiro(false);
                 }}
-                className="flex w-full items-center justify-between rounded-xl border border-borda bg-bege p-3 text-left"
+                className="flex w-full items-center justify-between gap-3 rounded-xl border border-[#B5A899] bg-[#E9E0D5] p-3 text-left transition hover:bg-[#DFD2C4]"
               >
-                <div>
-                  <p className="font-bold">
-                    {quantidadeTotal} {quantidadeTotal === 1 ? "item" : "itens"}
+                <div className="min-w-0">
+                  <p className="font-bold text-[#38332F]">
+                    {quantidadeTotal} {quantidadeTotal === 1 ? "item" : "itens"}{" "}
                     no carrinho
                   </p>
-
-                  <p className="text-sm opacity-70">
-                    {mostrarCarrinho ? "Ocultar produtos" : "Ver produtos"}
+                  <p className="text-xs text-[#665D54]">
+                    {mostrarCarrinho ? "Ocultar produtos" : "Conferir produtos"}
                   </p>
                 </div>
 
-                <div className="flex items-center gap-3">
-                  <span className="text-xl font-bold">{reais(total)}</span>
-
-                  <span className="text-lg">{mostrarCarrinho ? "⌄" : "⌃"}</span>
+                <div className="flex shrink-0 items-center gap-3">
+                  <span className="text-xl font-bold text-[#895337]">
+                    {reais(total)}
+                  </span>
+                  <span className="text-lg text-[#895337]">
+                    {mostrarCarrinho ? "⌄" : "⌃"}
+                  </span>
                 </div>
               </button>
 
               {mostrarCarrinho && (
-                <div className="max-h-48 space-y-2 overflow-y-auto rounded-xl border border-borda bg-bege p-3">
+                <div className="max-h-48 space-y-3 overflow-y-auto rounded-xl border border-[#B5A899] bg-[#E9E0D5] p-3">
                   {linhas.map((p) => (
                     <div
                       key={p.id}
-                      className="flex items-center justify-between gap-2 text-sm"
+                      className="flex items-center justify-between gap-3 text-sm"
                     >
                       <div className="min-w-0 flex-1">
-                        <p className="truncate font-bold">{p.nome}</p>
-                        <p className="opacity-70">
+                        <p className="truncate font-bold text-[#38332F]">
+                          {p.nome}
+                        </p>
+                        <p className="text-xs text-[#665D54]">
                           {carrinho[p.id]} × {reais(p.preco_centavos)}
                         </p>
                       </div>
 
-                      <span className="font-bold">
+                      <span className="shrink-0 font-bold text-[#895337]">
                         {reais(carrinho[p.id] * p.preco_centavos)}
                       </span>
                     </div>
@@ -313,23 +348,27 @@ export default function VendaRapida({ aoVoltar }) {
 
               {!dinheiro ? (
                 <>
-                  <div className="flex items-center justify-between">
+                  <div className="flex items-center justify-between gap-3">
                     <div>
-                      <p className="text-sm">Total da venda</p>
-                      <p className="text-3xl font-bold">{reais(total)}</p>
+                      <p className="text-xs font-semibold uppercase tracking-wider text-[#665D54]">
+                        Total da venda
+                      </p>
+                      <p className="text-3xl font-bold tracking-tight text-[#38332F]">
+                        {reais(total)}
+                      </p>
                     </div>
 
                     <button
                       type="button"
                       onClick={limpar}
                       disabled={enviando}
-                      className="text-sm font-bold underline disabled:opacity-50"
+                      className="rounded-lg px-3 py-2 text-sm font-bold text-[#895337] underline underline-offset-4 disabled:opacity-50"
                     >
                       Limpar venda
                     </button>
                   </div>
 
-                  <div className="grid grid-cols-4 gap-2">
+                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                     {METODOS.map(([k, nome]) => (
                       <Botao
                         key={k}
@@ -340,23 +379,28 @@ export default function VendaRapida({ aoVoltar }) {
                           k === "DINHEIRO" ? setDinheiro(true) : finalizar(k)
                         }
                       >
-                        {enviando ? "..." : nome}
+                        {enviando ? "Aguarde..." : nome}
                       </Botao>
                     ))}
                   </div>
                 </>
               ) : (
                 <>
-                  <div className="flex items-center justify-between">
+                  <div className="flex items-center justify-between gap-3">
                     <div>
-                      <p className="text-sm font-bold">Pagamento em dinheiro</p>
-                      <p className="text-2xl font-bold">{reais(total)}</p>
+                      <p className="text-xs font-semibold uppercase tracking-wider text-[#A66C48]">
+                        Recebimento em dinheiro
+                      </p>
+                      <p className="text-2xl font-bold text-[#38332F]">
+                        {reais(total)}
+                      </p>
                     </div>
 
                     <button
                       type="button"
                       onClick={() => setDinheiro(false)}
-                      className="text-sm font-bold underline"
+                      disabled={enviando}
+                      className="rounded-lg px-3 py-2 text-sm font-bold text-[#895337] underline underline-offset-4 disabled:opacity-50"
                     >
                       Voltar
                     </button>

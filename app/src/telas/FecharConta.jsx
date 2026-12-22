@@ -54,7 +54,7 @@ export default function FecharConta({ id, aoVoltar, aoConcluir }) {
 
   if (fechada) {
     return (
-      <div className="flex min-h-screen flex-col bg-creme text-marrom">
+      <div className="flex min-h-screen flex-col bg-[#C9BFB3] text-[#38332F]">
         <Cabecalho
           titulo="Conta fechada"
           subtitulo={reais(fechada.total_centavos)}
@@ -64,7 +64,7 @@ export default function FecharConta({ id, aoVoltar, aoConcluir }) {
           <Aviso tipo="ok">Conta quitada e fechada.</Aviso>
         </main>
 
-        <footer className="sticky bottom-0 border-t-2 border-bege bg-creme p-4">
+        <footer className="sticky bottom-0 border-t border-[#B5A899] bg-[#C9BFB3] p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
           <Botao className="w-full" onClick={aoConcluir}>
             Voltar às comandas
           </Botao>
@@ -74,7 +74,11 @@ export default function FecharConta({ id, aoVoltar, aoConcluir }) {
   }
 
   if (!comanda) {
-    return <p className="p-6">{erro || "Carregando..."}</p>;
+    return (
+      <div className="flex min-h-dvh items-center justify-center bg-[#C9BFB3] p-6 text-[#38332F]">
+        <p className="text-center font-semibold">{erro || "Carregando..."}</p>
+      </div>
+    );
   }
 
   const descontoC = desconto.trim() ? paraCentavos(desconto) : 0;
@@ -187,20 +191,20 @@ export default function FecharConta({ id, aoVoltar, aoConcluir }) {
   }
 
   return (
-    <div className="flex min-h-screen flex-col bg-creme text-marrom">
+    <div className="flex min-h-screen flex-col bg-[#C9BFB3] text-[#38332F]">
       <Cabecalho
         titulo="Fechar conta"
         subtitulo={comanda.identificador}
         aoVoltar={aoVoltar}
       />
 
-      <main className="flex flex-1 flex-col gap-4 p-6">
-        <div className="rounded-3xl bg-marrom p-5 text-center text-creme">
-          <p className="text-sm">Falta pagar</p>
+      <main className="flex flex-1 flex-col gap-4 p-4 sm:p-6">
+        <div className="rounded-2xl border border-[#51463E] bg-[#38332F] p-5 text-center text-[#F0E7DC] shadow-sm">
+          <p className="text-sm text-[#C9BFB3]">Falta pagar</p>
 
           <p className="text-4xl font-bold">{reais(Math.max(0, falta))}</p>
 
-          <p className="mt-1 text-sm">
+          <p className="mt-1 text-sm text-[#C9BFB3]">
             Total {reais(aPagar)}
             {pago > 0 && ` · pago ${reais(pago)}`}
           </p>
@@ -254,35 +258,46 @@ export default function FecharConta({ id, aoVoltar, aoConcluir }) {
         ) : (
           <button
             onClick={() => setMostrarDesconto(true)}
-            className="self-start text-sm font-bold underline"
+            className="self-start text-sm font-bold text-[#895337] underline decoration-[#A66C48] underline-offset-4"
           >
             Aplicar desconto
           </button>
         )}
 
         {(comanda.pagamentos ?? []).length > 0 && (
-          <ul className="flex flex-col divide-y divide-borda text-sm">
-            {comanda.pagamentos.map((p) => (
-              <li key={p.id} className="flex items-center justify-between py-2">
-                <span>
-                  {nomeMetodo(p.metodo)} · {reais(p.valor_centavos)}
-                  {p.troco_centavos > 0 &&
-                    ` · troco ${reais(p.troco_centavos)}`}
-                </span>
+          <section className="overflow-hidden rounded-2xl border border-[#B5A899] bg-[#E9E0D5] p-4 shadow-sm">
+            <h2 className="mb-3 font-bold">Pagamentos registrados</h2>
 
-                <button
-                  onClick={() => setEstornando(p)}
-                  className="font-bold underline"
+            <ul className="flex flex-col divide-y divide-[#B5A899] text-sm">
+              {comanda.pagamentos.map((p) => (
+                <li
+                  key={p.id}
+                  className="flex items-center justify-between gap-3 py-3"
                 >
-                  Estornar
-                </button>
-              </li>
-            ))}
-          </ul>
+                  <div className="min-w-0">
+                    <p className="font-semibold">{nomeMetodo(p.metodo)}</p>
+
+                    <p className="text-[#665D54]">
+                      {reais(p.valor_centavos)}
+                      {p.troco_centavos > 0 &&
+                        ` · troco ${reais(p.troco_centavos)}`}
+                    </p>
+                  </div>
+
+                  <button
+                    onClick={() => setEstornando(p)}
+                    className="shrink-0 font-bold text-[#A34F43] underline decoration-[#A34F43] underline-offset-4"
+                  >
+                    Estornar
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
         )}
       </main>
 
-      <footer className="sticky bottom-0 flex flex-col gap-2 border-t-2 border-bege bg-creme p-4">
+      <footer className="sticky bottom-0 flex flex-col gap-2 border-t border-[#B5A899] bg-[#C9BFB3] p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
         <Aviso>{erro}</Aviso>
         <Aviso tipo="ok">{aviso}</Aviso>
 

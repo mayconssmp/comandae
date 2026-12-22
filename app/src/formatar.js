@@ -18,10 +18,15 @@ export const reaisEnxuto = (centavos) =>
     maximumFractionDigits: 2,
   });
 
-export const percentuais = (valor) =>
-  `${Number(valor || 0).toLocaleString("pt-BR", {
-    maximumFractionDigits: 1,
-  })}%`;
+export const percentuais = (valores) => {
+  const total = valores.reduce((soma, valor) => soma + Number(valor || 0), 0);
+
+  if (total === 0) return valores.map(() => 0);
+
+  return valores.map(
+    (valor) => Math.round((Number(valor || 0) / total) * 1000) / 10,
+  );
+};
 
 export const porcentagem = (valor) =>
   `${Number(valor || 0).toLocaleString("pt-BR", {

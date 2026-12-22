@@ -4,6 +4,7 @@ import { conectarSocket } from "../socket";
 import { PedirTexto } from "../componentes/modal";
 import { reais } from "../formatar";
 import Cabecalho from "../componentes/Cabecalho";
+import { Aviso, Botao, Campo, Cartao, Chip } from "../componentes/ui";
 
 function agrupar(itens) {
   const grupos = new Map();
@@ -43,27 +44,31 @@ function ContaCliente({ identificador, grupos, total, pago, falta, aoVoltar }) {
   const [pessoas, setPessoas] = useState(2);
 
   return (
-    <div className="min-h-screen bg-creme text-marrom">
-      <header className="border-b-2 border-bege bg-white px-5 py-6 text-center">
-        <p className="text-xs font-bold uppercase tracking-[0.2em] text-marrom/60">
+    <div className="min-h-screen bg-[#C9BFB3] text-[#38332F]">
+      <header className="border-b border-[#51463E] bg-[#38332F] px-5 py-6 text-center shadow-sm">
+        <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#C9BFB3]">
           Sua conta
         </p>
-        <h1 className="mt-2 text-3xl font-extrabold">{identificador}</h1>
-        <p className="mt-1 text-sm text-marrom/60">
+
+        <h1 className="mt-2 text-3xl font-extrabold text-[#F0E7DC]">
+          {identificador}
+        </h1>
+
+        <p className="mt-1 text-sm text-[#C9BFB3]">
           Confira os itens consumidos
         </p>
       </header>
 
       <main className="mx-auto flex w-full max-w-xl flex-col gap-4 p-5">
-        <section className="rounded-3xl border border-bege bg-white p-5 shadow-sm">
+        <Cartao className="rounded-2xl border-[#B5A899] bg-[#E9E0D5] p-5">
           <h2 className="mb-4 text-lg font-extrabold">Itens consumidos</h2>
 
           {grupos.length === 0 ? (
-            <p className="text-center text-sm text-marrom/60">
+            <p className="text-center text-sm text-[#665D54]">
               Nenhum item na conta.
             </p>
           ) : (
-            <div className="divide-y divide-bege">
+            <div className="divide-y divide-[#B5A899]">
               {grupos.map((g) => (
                 <div
                   key={g.chave}
@@ -71,15 +76,18 @@ function ContaCliente({ identificador, grupos, total, pago, falta, aoVoltar }) {
                 >
                   <div className="min-w-0">
                     <p className="text-base font-bold">{g.nome}</p>
-                    <p className="mt-1 text-sm text-marrom/60">
+
+                    <p className="mt-1 text-sm text-[#665D54]">
                       {g.quantidade}x {reais(g.preco_unitario_centavos)}
                     </p>
+
                     {g.observacao && (
-                      <p className="mt-1 text-xs text-marrom/60">
+                      <p className="mt-1 text-xs text-[#665D54]">
                         {g.observacao}
                       </p>
                     )}
                   </div>
+
                   <strong className="shrink-0 text-base">
                     {reais(g.subtotal)}
                   </strong>
@@ -87,36 +95,41 @@ function ContaCliente({ identificador, grupos, total, pago, falta, aoVoltar }) {
               ))}
             </div>
           )}
-        </section>
+        </Cartao>
 
-        <section className="rounded-3xl border border-bege bg-white p-5 shadow-sm">
+        <Cartao className="rounded-2xl border-[#B5A899] bg-[#E9E0D5] p-5">
           <h2 className="mb-3 text-lg font-extrabold">Resumo da conta</h2>
 
           <div className="flex justify-between py-2">
-            <span>Total</span>
+            <span className="text-[#665D54]">Total</span>
             <strong>{reais(total)}</strong>
           </div>
 
-          <div className="flex justify-between py-2 text-green-800">
+          <div className="flex justify-between py-2 text-[#657B55]">
             <span>Já pago</span>
             <strong>{reais(pago)}</strong>
           </div>
 
-          <div className="mt-2 flex justify-between border-t-2 border-bege pt-4 text-xl">
+          <div className="mt-2 flex justify-between border-t border-[#B5A899] pt-4 text-xl">
             <strong>Restante</strong>
-            <strong className={falta > 0 ? "text-red-800" : "text-green-800"}>
+
+            <strong className={falta > 0 ? "text-[#A34F43]" : "text-[#657B55]"}>
               {reais(falta)}
             </strong>
           </div>
-        </section>
+        </Cartao>
 
-        <section className="rounded-3xl border border-bege bg-white p-5 shadow-sm">
+        <Cartao className="rounded-2xl border-[#B5A899] bg-[#E9E0D5] p-5">
           <h2 className="text-lg font-extrabold">Dividir a conta</h2>
-          <p className="mt-1 text-sm text-marrom/60">
+
+          <p className="mt-1 text-sm text-[#665D54]">
             Simule quanto cada pessoa pagaria na divisão igual.
           </p>
 
-          <label className="mt-4 block text-sm font-bold" htmlFor="pessoas">
+          <label
+            className="mt-4 block text-sm font-bold text-[#665D54]"
+            htmlFor="pessoas"
+          >
             Número de pessoas
           </label>
 
@@ -129,38 +142,38 @@ function ContaCliente({ identificador, grupos, total, pago, falta, aoVoltar }) {
             value={pessoas}
             onChange={(e) => {
               const valor = Number(e.target.value);
+
               setPessoas(
                 Number.isInteger(valor) && valor >= 1 && valor <= 99
                   ? valor
                   : 1,
               );
             }}
-            className="mt-2 h-14 w-full rounded-xl border-2 border-marrom bg-creme px-4 text-xl font-bold"
+            className="mt-2 h-12 w-full rounded-xl border border-[#B5A899] bg-[#F3EDE5] px-4 text-xl font-bold text-[#38332F] focus:border-[#A66C48] focus:outline-none focus:ring-2 focus:ring-[#C1845C]/30"
           />
 
-          <div className="mt-4 rounded-2xl bg-bege p-4 text-center">
-            <p className="text-sm font-semibold text-marrom/70">
+          <div className="mt-4 rounded-xl border border-[#B5A899] bg-[#DFD2C4] p-4 text-center">
+            <p className="text-sm font-semibold text-[#665D54]">
               Valor por pessoa
             </p>
-            <p className="mt-1 text-3xl font-extrabold">
+
+            <p className="mt-1 text-3xl font-extrabold text-[#38332F]">
               {reais(total / pessoas)}
             </p>
-            <p className="mt-1 text-xs text-marrom/60">
+
+            <p className="mt-1 text-xs text-[#665D54]">
               Divisão do valor total da conta
             </p>
           </div>
-        </section>
+        </Cartao>
 
-        <p className="px-3 text-center text-xs text-marrom/60">
+        <p className="px-3 text-center text-xs text-[#665D54]">
           Esta tela é apenas para consulta. A divisão não registra pagamentos.
         </p>
 
-        <button
-          onClick={aoVoltar}
-          className="h-14 rounded-2xl bg-laranja text-lg font-extrabold"
-        >
+        <Botao className="w-full" onClick={aoVoltar}>
           Voltar ao atendimento
-        </button>
+        </Botao>
       </main>
     </div>
   );
@@ -203,7 +216,6 @@ export default function Comanda({ id, usuario, aoVoltar, aoFechar }) {
     };
 
     socket.on("comandas:atualizar", atualizar);
-
     socket.on("connect", recarregar);
 
     return () => {
@@ -247,6 +259,7 @@ export default function Comanda({ id, usuario, aoVoltar, aoFechar }) {
         metodo: "POST",
         corpo: { motivo },
       });
+
       setCancelando(null);
       recarregar();
     } catch (e) {
@@ -255,7 +268,13 @@ export default function Comanda({ id, usuario, aoVoltar, aoFechar }) {
     }
   }
 
-  if (!comanda) return <p className="p-6">{erro || "Carregando..."}</p>;
+  if (!comanda) {
+    return (
+      <div className="flex min-h-dvh items-center justify-center bg-[#C9BFB3] p-6 text-[#38332F]">
+        <p className="text-center font-semibold">{erro || "Carregando..."}</p>
+      </div>
+    );
+  }
 
   const grupos = agrupar(comanda.itens);
   const cancelados = comanda.itens.filter((i) => i.status === "CANCELADO");
@@ -283,49 +302,47 @@ export default function Comanda({ id, usuario, aoVoltar, aoFechar }) {
   }
 
   return (
-    <div className="flex min-h-screen flex-col bg-creme text-marrom">
+    <div className="flex min-h-screen flex-col bg-[#C9BFB3] text-[#38332F]">
       <Cabecalho
         titulo={comanda.identificador}
         subtitulo={`Total ${reais(total)}`}
         aoVoltar={aoVoltar}
       />
 
-      <main className="flex flex-1 flex-col gap-3 p-6">
-        {erro && (
-          <p className="rounded-xl border-2 border-red-800 bg-red-100 p-3 text-sm font-semibold text-red-900">
-            {erro}
-          </p>
-        )}
+      <main className="flex flex-1 flex-col gap-3 p-4 sm:p-6">
+        {erro && <Aviso>{erro}</Aviso>}
 
-        <button
+        <Botao
+          variante="secundario"
+          className="w-full"
           onClick={() => setMostrarConta(true)}
-          className="h-14 rounded-2xl border-2 border-marrom bg-white text-lg font-bold"
         >
           Mostrar conta ao cliente
-        </button>
+        </Botao>
 
-        <div className="rounded-2xl border border-bege bg-white p-4 shadow-sm">
+        <Cartao className="border-[#B5A899] bg-[#E9E0D5]">
           <h2 className="mb-3 font-bold">Resumo da conta</h2>
 
           <div className="flex justify-between py-1">
-            <span>Total</span>
+            <span className="text-[#665D54]">Total</span>
             <strong>{reais(total)}</strong>
           </div>
 
-          <div className="flex justify-between py-1 text-green-800">
+          <div className="flex justify-between py-1 text-[#657B55]">
             <span>Já pago</span>
             <strong>{reais(pago)}</strong>
           </div>
 
-          <div className="mt-2 flex justify-between border-t border-bege pt-3 text-lg">
+          <div className="mt-2 flex justify-between border-t border-[#B5A899] pt-3 text-lg">
             <strong>Falta pagar</strong>
-            <strong className={falta > 0 ? "text-red-800" : "text-green-800"}>
+
+            <strong className={falta > 0 ? "text-[#A34F43]" : "text-[#657B55]"}>
               {reais(falta)}
             </strong>
           </div>
 
           {comanda.pagamentos?.length > 0 && (
-            <div className="mt-4 border-t border-bege pt-3">
+            <div className="mt-4 border-t border-[#B5A899] pt-3">
               <h3 className="mb-2 text-sm font-bold">Pagamentos registrados</h3>
 
               {comanda.pagamentos.map((p) => (
@@ -333,105 +350,111 @@ export default function Comanda({ id, usuario, aoVoltar, aoFechar }) {
                   key={p.id}
                   className="flex justify-between gap-2 py-1 text-sm"
                 >
-                  <span>{METODOS[p.metodo] ?? p.metodo}</span>
+                  <span className="text-[#665D54]">
+                    {METODOS[p.metodo] ?? p.metodo}
+                  </span>
+
                   <strong>{reais(p.valor_centavos)}</strong>
                 </div>
               ))}
             </div>
           )}
-        </div>
+        </Cartao>
 
-        <h2 className="text-xs font-bold uppercase tracking-widest text-marrom/70">
+        <h2 className="mt-2 text-xs font-bold uppercase tracking-widest text-[#786B5E]">
           Na comanda
         </h2>
 
-        {grupos.length === 0 && <p>Nenhum item ainda.</p>}
+        {grupos.length === 0 && (
+          <Cartao className="border-dashed border-[#B5A899] text-center text-sm text-[#665D54]">
+            Nenhum item ainda.
+          </Cartao>
+        )}
 
         {grupos.map((g) => (
-          <div
-            key={g.chave}
-            className="rounded-2xl border border-bege bg-bege p-3"
-          >
-            <div className="flex justify-between font-bold">
+          <Cartao key={g.chave} className="border-[#B5A899] bg-[#E9E0D5] p-3">
+            <div className="flex justify-between gap-3 font-bold">
               <span>
                 {g.quantidade}x {g.nome}
               </span>
-              <span>{reais(g.subtotal)}</span>
+
+              <span className="shrink-0">{reais(g.subtotal)}</span>
             </div>
 
-            <p className="text-sm">
+            <p className="mt-1 text-sm text-[#665D54]">
               {g.observacao && `${g.observacao} · `}
               Lançado por {g.lancado_por}
             </p>
 
-            <div className="mt-2 flex gap-2">
+            <div className="mt-3 flex gap-2">
               {podeCancelar(g.itens[0]) && (
-                <button
+                <Botao
+                  variante="perigo"
+                  className="h-10 flex-1 text-sm"
                   onClick={() => setCancelando(g.itens[g.itens.length - 1])}
-                  className="h-10 flex-1 rounded-xl border-2 border-red-800 font-bold text-red-800"
                 >
                   − 1
-                </button>
+                </Botao>
               )}
 
-              <button
+              <Botao
+                className="h-10 flex-1 text-sm"
                 onClick={() => lancar(g.produto_id, g.observacao ?? "")}
-                className="h-10 flex-1 rounded-xl border-2 border-marrom bg-laranja font-bold"
               >
                 + 1
-              </button>
+              </Botao>
             </div>
-          </div>
+          </Cartao>
         ))}
 
         {cancelados.length > 0 && (
           <>
-            <h2 className="mt-2 text-xs font-bold uppercase tracking-widest text-marrom/70">
+            <h2 className="mt-2 text-xs font-bold uppercase tracking-widest text-[#786B5E]">
               Cancelados
             </h2>
 
-            {cancelados.map((i) => (
-              <p key={i.id} className="text-sm line-through opacity-70">
-                {i.quantidade}x {i.nome} · {i.motivo_cancelamento}
-              </p>
-            ))}
+            <Cartao className="border-[#B5A899] bg-[#E4D8CF]">
+              {cancelados.map((i) => (
+                <p
+                  key={i.id}
+                  className="py-1 text-sm text-[#786B5E] line-through"
+                >
+                  {i.quantidade}x {i.nome} · {i.motivo_cancelamento}
+                </p>
+              ))}
+            </Cartao>
           </>
         )}
 
         {usuario.nivel_acesso === "ADMIN" && grupos.length > 0 && (
-          <button
-            onClick={aoFechar}
-            className="mt-2 h-14 rounded-2xl bg-laranja text-lg font-bold"
-          >
+          <Botao className="mt-2 w-full" onClick={aoFechar}>
             {falta > 0
               ? `Registrar pagamento · ${reais(falta)}`
               : "Conta quitada"}
-          </button>
+          </Botao>
         )}
 
-        <h2 className="mt-3 text-xs font-bold uppercase tracking-widest text-marrom/70">
+        <h2 className="mt-3 text-xs font-bold uppercase tracking-widest text-[#786B5E]">
           Lançar itens
         </h2>
 
-        <input
+        <Campo
           value={obs}
           onChange={(e) => setObs(e.target.value)}
           maxLength={140}
           placeholder="Observação do próximo item (ex.: sem cebola)"
-          className="h-12 rounded-xl border-2 border-marrom bg-white px-3"
         />
 
-        <div className="flex gap-2 overflow-x-auto">
+        <div className="flex gap-2 overflow-x-auto pb-1">
           {categorias.map((c) => (
-            <button
+            <Chip
               key={c}
+              ativo={categoria === c}
+              aria-pressed={categoria === c}
               onClick={() => setCategoria(c)}
-              className={`h-11 shrink-0 rounded-xl border-2 border-marrom px-4 font-bold ${
-                categoria === c ? "bg-laranja" : "bg-bege"
-              }`}
             >
               {c}
-            </button>
+            </Chip>
           ))}
         </div>
 
@@ -442,26 +465,28 @@ export default function Comanda({ id, usuario, aoVoltar, aoFechar }) {
               key={p.id}
               onClick={() => lancar(p.id)}
               disabled={!p.disponivel}
-              className="flex items-center justify-between rounded-2xl border border-bege bg-bege p-4 text-left disabled:opacity-50"
+              className="flex items-center justify-between gap-3 rounded-2xl border border-[#B5A899] bg-[#E9E0D5] p-4 text-left text-[#38332F] shadow-sm transition-colors hover:border-[#A66C48] hover:bg-[#DFD2C4] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C1845C] disabled:cursor-not-allowed disabled:opacity-50"
             >
               <span className="font-bold">
                 {p.nome}
-                {!p.disponivel && " · Acabou"}
+                {!p.disponivel && (
+                  <span className="text-[#A34F43]"> · Acabou</span>
+                )}
               </span>
-              <span className="font-bold">{reais(p.preco_centavos)} +</span>
+
+              <span className="shrink-0 font-bold text-[#A66C48]">
+                {reais(p.preco_centavos)} +
+              </span>
             </button>
           ))}
       </main>
 
-      <footer className="sticky bottom-0 border-t-2 border-marrom bg-creme p-4">
-        <button
-          onClick={aoVoltar}
-          className="h-14 w-full rounded-2xl border-2 border-marrom bg-laranja text-lg font-bold"
-        >
+      <footer className="sticky bottom-0 border-t border-[#B5A899] bg-[#C9BFB3] p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+        <Botao className="w-full" onClick={aoVoltar}>
           Salvar e voltar
-        </button>
+        </Botao>
 
-        <p className="mt-1 text-center text-xs text-marrom/70">
+        <p className="mt-2 text-center text-xs text-[#665D54]">
           Os itens já são gravados ao tocar neles.
         </p>
       </footer>
