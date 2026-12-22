@@ -6,9 +6,9 @@ const erro = (status, mensagem) =>
   Object.assign(new Error(mensagem), { statusCode: status });
 
 async function exigirAdminOuVendedor(req, reply) {
-  if (!["ADMIN", "VENDEDOR"].includes(req.usuario.nivel_acesso)) {
+  if (!["ADMIN", "GARCOM"].includes(req.usuario.nivel_acesso)) {
     return reply.code(403).send({
-      erro: "apenas administrador ou vendedor pode realizar venda rápida",
+      erro: "apenas administrador ou garçom pode realizar venda rápida",
     });
   }
 }
