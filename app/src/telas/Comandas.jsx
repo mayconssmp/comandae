@@ -109,7 +109,9 @@ export default function Comandas({
           Number(c.total_centavos ?? 0) - Number(c.desconto_centavos ?? 0),
         ),
     );
+
   const valorPago = (c) => Number(c.pago_centavos ?? 0);
+
   const valorFalta = (c) =>
     Number(c.falta_centavos ?? Math.max(0, valorDevido(c) - valorPago(c)));
 
@@ -133,16 +135,19 @@ export default function Comandas({
             <p className="text-sm text-mudo">Comandas abertas</p>
             <p className="mt-1 text-2xl font-bold">{lista.length}</p>
           </Cartao>
+
           <Cartao className="p-3">
             <p className="text-sm text-mudo">Total a pagar</p>
             <p className="mt-1 text-2xl font-bold">{reais(totalAberto)}</p>
           </Cartao>
+
           <Cartao className="p-3">
             <p className="text-sm text-mudo">Já recebido</p>
             <p className="mt-1 text-xl font-bold text-sucesso">
               {reais(totalPago)}
             </p>
           </Cartao>
+
           <Cartao className="p-3">
             <p className="text-sm text-mudo">Em aberto</p>
             <p className="mt-1 text-xl font-bold text-erro">
@@ -151,12 +156,13 @@ export default function Comandas({
           </Cartao>
         </div>
 
-        <div className="flex items-center gap-2 overflow-x-auto pb-1">
+        <div className="flex w-full min-w-0 shrink-0 items-center gap-2 overflow-x-auto pb-2">
           {FILTROS.map((f) => (
             <Chip
               key={f}
               ativo={filtro === f}
               aria-pressed={filtro === f}
+              className="shrink-0 whitespace-nowrap"
               onClick={() => setFiltro(f)}
             >
               {f}
@@ -199,6 +205,7 @@ export default function Comandas({
                         {c.itens === 1 ? "item" : "itens"} · {c.aberta_por}
                       </p>
                     </div>
+
                     <p className="shrink-0 text-lg font-bold">
                       {reais(valorDevido(c))}
                     </p>
@@ -209,6 +216,7 @@ export default function Comandas({
                       {pago > 0 ? `Pago ${reais(pago)}` : "Nada pago"}
                       {desconto > 0 && ` · desconto ${reais(desconto)}`}
                     </span>
+
                     <strong
                       className={falta > 0 ? "text-erro" : "text-sucesso"}
                     >
@@ -227,6 +235,7 @@ export default function Comandas({
           <Botao className="w-full" onClick={abrirNovo}>
             Nova comanda
           </Botao>
+
           {(aoVendaRapida || aoSair) && (
             <div className="flex gap-2">
               {aoVendaRapida && (
@@ -238,6 +247,7 @@ export default function Comandas({
                   Venda rápida
                 </Botao>
               )}
+
               {aoSair && (
                 <Botao
                   variante="secundario"
@@ -294,6 +304,7 @@ export default function Comandas({
             >
               Voltar
             </Botao>
+
             <Botao
               className="flex-1"
               disabled={!identificador.trim() || criando}
