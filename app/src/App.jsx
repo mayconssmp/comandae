@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Login from "./telas/Login";
 import TelaLoja from "./telas/TelaLoja";
 import Inicio from "./telas/Inicio";
@@ -31,6 +31,56 @@ export default function App() {
   const [sessao, setSessao] = useState(lerSessao);
   const [tela, setTela] = useState({ nome: "inicio" });
   const [periodoPainel, setPeriodoPainel] = useState("hoje");
+
+  const estadoAtual = useRef({ loja, sessao, tela });
+  estadoAtual.current = { loja, sessao, tela };
+
+  useEffect(() => {
+    window.history.pushState({ comandae: true }, "", window.location.href);
+
+    function aoVoltarDoCelular() {
+      const { loja, sessao, tela } = estadoAtual.current;
+
+      // Cria novamente a proteção para impedir que o app seja fechado.
+      window.history.pushState({ comandae: true }, "", window.location.href);
+
+      if (!loja || !sessao) return;
+
+      const admin = sessao.usuario.nivel_acesso === "ADMIN";
+      const nome =
+        !admin && SO_ADMIN.includes(tela.nome) ? "comandas" : tela.nome;
+
+      if (nome === "comanda") {
+        setTela({ nome: "comandas" });
+        return;
+      }
+
+      if (nome === "fechar") {
+        setTela({ nome: "comanda", id: tela.id });
+        return;
+      }
+
+      if (nome === "venda") {
+        setTela({ nome: "comandas" });
+        return;
+      }
+
+      if (nome === "abc") {
+        setTela({ nome: "painel" });
+        return;
+      }
+
+      if (nome !== "inicio" && nome !== "comandas") {
+        setTela({ nome: admin ? "inicio" : "comandas" });
+      }
+    }
+
+    window.addEventListener("popstate", aoVoltarDoCelular);
+
+    return () => {
+      window.removeEventListener("popstate", aoVoltarDoCelular);
+    };
+  }, []);
 
   async function sair() {
     await api("/logout", { metodo: "POST" }).catch(() => {});
