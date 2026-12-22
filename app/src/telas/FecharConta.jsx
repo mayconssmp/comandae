@@ -77,19 +77,27 @@ export default function FecharConta({ id, aoVoltar, aoConcluir }) {
 
   if (fechada) {
     return (
-      <div className="flex min-h-dvh flex-col bg-[#C9BFB3] text-[#38332F]">
-        <Cabecalho titulo="Conta fechada" subtitulo={comanda?.identificador} />
+      <div className="flex min-h-dvh flex-col bg-[#38332F] text-[#F0E7DC]">
+        <Cabecalho titulo="Fechamento" subtitulo={comanda?.identificador} />
 
-        <main className="flex flex-1 items-center justify-center p-5">
-          <section className="w-full max-w-md overflow-hidden rounded-2xl border border-[#B5A899] bg-[#E9E0D5] shadow-sm">
-            <div className="flex flex-col items-center bg-[#38332F] px-6 py-10 text-center text-[#F0E7DC]">
-              <div className="mb-5 flex h-16 w-16 items-center justify-center rounded-full border border-[#A66C48] bg-[#51463E]">
+        <main className="flex flex-1 flex-col items-center justify-center px-6 py-12">
+          <div className="w-full max-w-sm">
+            <div className="mb-8 flex items-center gap-3">
+              <div className="h-px flex-1 bg-[#A66C48]/60" />
+              <span className="text-xs font-medium uppercase tracking-[0.25em] text-[#D4A47F]">
+                Comanda encerrada
+              </span>
+              <div className="h-px flex-1 bg-[#A66C48]/60" />
+            </div>
+
+            <div className="text-center">
+              <div className="mx-auto mb-7 flex h-14 w-14 items-center justify-center rounded-full border border-[#A66C48] text-[#D4A47F]">
                 <svg
                   viewBox="0 0 24 24"
                   fill="none"
                   stroke="currentColor"
-                  strokeWidth="1.8"
-                  className="h-8 w-8 text-[#D4A47F]"
+                  strokeWidth="1.5"
+                  className="h-7 w-7"
                 >
                   <path
                     d="m5 12 4 4L19 6"
@@ -99,38 +107,42 @@ export default function FecharConta({ id, aoVoltar, aoConcluir }) {
                 </svg>
               </div>
 
-              <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#D4A47F]">
-                Operação concluída
-              </p>
+              <h2 className="text-3xl font-semibold tracking-tight">
+                Conta quitada.
+              </h2>
 
-              <h2 className="mt-2 text-2xl font-bold">Conta quitada</h2>
-
-              <p className="mt-2 text-sm text-[#C9BFB3]">
-                O fechamento foi realizado com sucesso.
+              <p className="mt-3 text-sm text-[#C9BFB3]">
+                Todos os pagamentos foram registrados e a conta foi fechada.
               </p>
             </div>
 
-            <div className="space-y-3 p-6">
-              <div className="flex items-center justify-between border-b border-[#B5A899] pb-3">
-                <span className="text-sm text-[#665D54]">Comanda</span>
-                <strong>{comanda?.identificador}</strong>
-              </div>
+            <div className="my-10 border-y border-[#51463E] py-7 text-center">
+              <p className="text-xs uppercase tracking-[0.18em] text-[#A99B8D]">
+                Total da conta
+              </p>
 
-              <div className="flex items-center justify-between">
-                <span className="text-sm text-[#665D54]">Total recebido</span>
-                <strong className="text-xl text-[#657B55]">
-                  {reais(fechada.total_centavos)}
-                </strong>
-              </div>
+              <p className="mt-3 text-4xl font-semibold tracking-tight text-[#D4A47F]">
+                {reais(fechada.total_centavos)}
+              </p>
+
+              <p className="mt-3 text-sm text-[#A99B8D]">
+                {comanda?.identificador}
+              </p>
             </div>
 
-            <div className="border-t border-[#B5A899] p-4">
-              <Botao className="w-full" onClick={aoConcluir}>
-                Voltar às comandas
-              </Botao>
-            </div>
-          </section>
+            <p className="text-center text-xs text-[#A99B8D]">
+              Obrigado. O fechamento foi concluído com sucesso.
+            </p>
+          </div>
         </main>
+
+        <footer className="border-t border-[#51463E] p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
+          <div className="mx-auto max-w-sm">
+            <Botao className="w-full" onClick={aoConcluir}>
+              Voltar às comandas
+            </Botao>
+          </div>
+        </footer>
       </div>
     );
   }
