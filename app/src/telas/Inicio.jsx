@@ -6,20 +6,27 @@ const ITENS = [
   ["venda", "Venda rápida", "Balcão, pago na hora", true],
   ["caixa", "Caixa", "Abrir, resumo e fechar", true],
   ["painel", "Painel", "Vendas, picos e curva ABC", false],
+  ["historico", "Histórico", "Auditoria e atividades", false],
   ["produtos", "Produtos", "Cardápio e preços", false],
   ["funcionarios", "Funcionários", "Acessos e PINs", false],
-  ["painel", "Painel", "Vendas, picos e curva ABC", false],
 ];
 
 export default function Inicio({ usuario, loja, aoIr, aoSair }) {
+  const admin = usuario.nivel_acesso === "ADMIN";
+
+  const itens = ITENS.filter(
+    ([id]) => admin || ["comandas", "venda", "caixa"].includes(id),
+  );
+
   return (
     <div className="flex min-h-screen flex-col bg-creme text-marrom">
       <Cabecalho
         titulo="Comandaê"
         subtitulo={`${loja.nome} · ${usuario.nome}`}
       />
+
       <main className="grid flex-1 grid-cols-2 content-start gap-3 p-6">
-        {ITENS.map(([id, nome, descricao, principal]) => (
+        {itens.map(([id, nome, descricao, principal]) => (
           <button
             key={id}
             onClick={() => aoIr(id)}
@@ -34,6 +41,7 @@ export default function Inicio({ usuario, loja, aoIr, aoSair }) {
           </button>
         ))}
       </main>
+
       <footer className="border-t-2 border-bege p-4">
         <Botao
           variante="secundario"

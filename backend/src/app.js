@@ -11,6 +11,7 @@ import cadastrosRotas from "./rotas/cadastro.js";
 import caixaRotas from "./rotas/caixa.js";
 import pagamentosRotas from "./rotas/pagamentos.js";
 import painelRotas from "./rotas/painel.js";
+import historicoRotas from "./rotas/historico.js";
 
 const pastaApp = fileURLToPath(new URL("../../app/dist/", import.meta.url));
 
@@ -41,6 +42,7 @@ export function criarApp() {
       api.register(cadastrosRotas);
       api.register(pagamentosRotas);
       api.register(painelRotas);
+      api.register(historicoRotas);
     },
     { prefix: "/api" },
   );

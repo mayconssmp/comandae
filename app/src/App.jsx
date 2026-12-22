@@ -11,6 +11,7 @@ import Funcionarios from "./telas/Funcionarios";
 import VendaRapida from "./telas/VendaRapida";
 import Painel from "./telas/Painel";
 import CurvaABC from "./telas/CurvaABC";
+import Historico from "./telas/Historico";
 import { api, lerSessao, limparSessao } from "./api";
 import { lerLoja, limparLoja } from "./loja";
 
@@ -22,6 +23,7 @@ const SO_ADMIN = [
   "produtos",
   "funcionarios",
   "fechar",
+  "historico",
 ];
 
 export default function App() {
@@ -112,6 +114,10 @@ export default function App() {
 
   if (nome === "funcionarios") {
     return <Funcionarios usuario={usuario} aoVoltar={casa} />;
+  }
+
+  if (nome === "historico") {
+    return <Historico aoVoltar={casa} />;
   }
 
   if (nome === "inicio") {
