@@ -252,3 +252,5 @@ export default function Comanda({ id, usuario, aoVoltar, aoFechar }) {
     </div>
   );
 }
+
+
