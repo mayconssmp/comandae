@@ -13,6 +13,49 @@
   --color-ok: #1f4d1f;
   --color-ok-fundo: #dcebc9;
 }
+:root {
+  --fundo: #faf6ec;
+  --cartao: #ffffff;
+  --tinta: #2b2118;
+  --suave: #6b5b4a;
+  --destaque: #e08a2b;
+  --sobre: #2b2118;
+  --borda: #e8dfc9;
+  --erro: #a32020;
+  --erro-fundo: #f8d9d5;
+  --sucesso: #1f4d1f;
+  --sucesso-fundo: #dcebc9;
+  color-scheme: light;
+}
+
+.escuro {
+  --fundo: #14110f;
+  --cartao: #211c18;
+  --tinta: #f5efe6;
+  --suave: #b8ac9c;
+  --destaque: #f2a33a;
+  --sobre: #1a1208;
+  --borda: #342c25;
+  --erro: #ff8a80;
+  --erro-fundo: #3a1a17;
+  --sucesso: #9bd39b;
+  --sucesso-fundo: #1c2e1c;
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-fundo: var(--fundo);
+  --color-cartao: var(--cartao);
+  --color-tinta: var(--tinta);
+  --color-mudo: var(--suave);
+  --color-destaque: var(--destaque);
+  --color-sobre: var(--sobre);
+  --color-linha: var(--borda);
+  --color-erro: var(--erro);
+  --color-erro-fundo: var(--erro-fundo);
+  --color-sucesso: var(--sucesso);
+  --color-sucesso-fundo: var(--sucesso-fundo);
+}
 
 body {
   font-family:
