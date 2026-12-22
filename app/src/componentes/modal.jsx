@@ -1,10 +1,29 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Botao, Campo } from "./ui";
 
-function Fundo({ children }) {
+export function Modal({ titulo, posicao = "centro", aoFechar, children }) {
+  useEffect(() => {
+    const tecla = (e) => e.key === "Escape" && aoFechar?.();
+    window.addEventListener("keydown", tecla);
+    return () => window.removeEventListener("keydown", tecla);
+  }, [aoFechar]);
+
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-marrom/60 p-4">
-      <div className="w-full max-w-md rounded-3xl bg-creme p-5 text-marrom">
+    <div
+      role="presentation"
+      onClick={aoFechar}
+      className={`fixed inset-0 z-50 flex justify-center bg-black/50 p-4 ${
+        posicao === "baixo" ? "items-end" : "items-center"
+      }`}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={titulo}
+        onClick={(e) => e.stopPropagation()}
+        className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-3xl border border-linha bg-fundo p-5 text-tinta shadow-xl"
+      >
+        {titulo && <h2 className="mb-3 text-xl font-bold">{titulo}</h2>}
         {children}
       </div>
     </div>
@@ -16,6 +35,7 @@ export function PedirTexto({
   rotulo,
   minimo = 3,
   numerico = false,
+  posicao = "baixo",
   aoConfirmar,
   aoCancelar,
 }) {
@@ -23,8 +43,7 @@ export function PedirTexto({
   const valido =
     valor.trim().length >= minimo && (!numerico || /^\d+$/.test(valor));
   return (
-    <Fundo>
-      <h2 className="mb-3 text-xl font-bold">{titulo}</h2>
+    <Modal titulo={titulo} posicao={posicao} aoFechar={aoCancelar}>
       <Campo
         rotulo={rotulo}
         value={valor}
@@ -33,6 +52,9 @@ export function PedirTexto({
         type={numerico ? "password" : "text"}
         maxLength={numerico ? 6 : 140}
         onChange={(e) => setValor(e.target.value)}
+        onKeyDown={(e) =>
+          e.key === "Enter" && valido && aoConfirmar(valor.trim())
+        }
       />
       <div className="mt-4 flex gap-2">
         <Botao variante="secundario" className="flex-1" onClick={aoCancelar}>
@@ -46,7 +68,7 @@ export function PedirTexto({
           Confirmar
         </Botao>
       </div>
-    </Fundo>
+    </Modal>
   );
 }
 
@@ -55,13 +77,13 @@ export function Confirmar({
   texto,
   rotuloConfirmar = "Confirmar",
   perigo = false,
+  posicao = "baixo",
   aoConfirmar,
   aoCancelar,
 }) {
   return (
-    <Fundo>
-      <h2 className="text-xl font-bold">{titulo}</h2>
-      {texto && <p className="mt-2">{texto}</p>}
+    <Modal titulo={titulo} posicao={posicao} aoFechar={aoCancelar}>
+      {texto && <p className="mb-1">{texto}</p>}
       <div className="mt-4 flex gap-2">
         <Botao variante="secundario" className="flex-1" onClick={aoCancelar}>
           Voltar
@@ -74,6 +96,6 @@ export function Confirmar({
           {rotuloConfirmar}
         </Botao>
       </div>
-    </Fundo>
+    </Modal>
   );
 }

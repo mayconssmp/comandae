@@ -1,30 +1,49 @@
-export default function Cabecalho({ titulo, subtitulo, aoVoltar }) {
+export default function Cabecalho({
+  titulo,
+  subtitulo,
+  aoVoltar,
+  direita,
+  alinhar = "centro",
+}) {
+  const centro = alinhar === "centro";
   return (
-    <header className="sticky top-0 z-50 rounded-b-3xl bg-marrom px-6 pb-6 pt-10 text-center text-creme">
-      {aoVoltar && (
-        <button
-          onClick={aoVoltar}
-          aria-label="Voltar"
-          className="absolute left-4 top-8 flex h-11 w-11 items-center justify-center rounded-2xl bg-creme"
-        >
-          <svg
-            width="24"
-            height="24"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="#443627"
-            strokeWidth="3"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden="true"
+    <header className="sticky top-0 z-30 border-b border-linha bg-fundo px-4 pb-4 pt-[max(1.25rem,env(safe-area-inset-top))]">
+      <div className="relative flex min-h-11 items-center">
+        {aoVoltar && (
+          <button
+            onClick={aoVoltar}
+            aria-label="Voltar"
+            className="absolute left-0 flex h-11 w-11 items-center justify-center rounded-full border border-linha bg-cartao text-tinta focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-destaque"
           >
-            <path d="M19 12H5M12 5l-7 7 7 7" />
-          </svg>
-        </button>
-      )}
-
-      <h1 className="text-2xl font-bold">{titulo}</h1>
-      {subtitulo && <p className="text-sm">{subtitulo}</p>}
+            <svg
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="3"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M19 12H5M12 5l-7 7 7 7" />
+            </svg>
+          </button>
+        )}
+        <div
+          className={`min-w-0 flex-1 ${
+            centro ? "px-14 text-center" : aoVoltar ? "pl-14" : ""
+          }`}
+        >
+          <h1 className="truncate text-xl font-bold leading-tight text-tinta">
+            {titulo}
+          </h1>
+          {subtitulo && (
+            <p className="truncate text-sm text-mudo">{subtitulo}</p>
+          )}
+        </div>
+        {direita && <div className="absolute right-0">{direita}</div>}
+      </div>
     </header>
   );
 }
