@@ -379,13 +379,12 @@ export default function Comanda({ id, usuario, aoVoltar, aoFechar }) {
             <h2 className="mt-1 text-lg font-bold">{comanda.identificador}</h2>
           </div>
 
-          <Botao
-            variante="secundario"
-            className="h-10 text-sm"
+          <button
             onClick={() => setMostrarConta(true)}
+            className="h-12 rounded-2xl border-2 border-marrom bg-white px-3 text-sm font-bold"
           >
             Mostrar conta ao cliente
-          </Botao>
+          </button>
         </div>
 
         <ResumoFinanceiro
