@@ -40,6 +40,9 @@ export default function Comandas({
   const [identificador, setIdentificador] = useState("");
   const [erro, setErro] = useState("");
   const [criando, setCriando] = useState(false);
+  const [excluindo, setExcluindo] = useState(null);
+
+  const administrador = usuario.nivel_acesso === "ADMIN";
 
   useEffect(() => {
     let ativo = true;
@@ -107,6 +110,31 @@ export default function Comandas({
     }
   }
 
+  async function excluir(c) {
+    if (excluindo !== null) return;
+
+    const confirmar = window.confirm(
+      `Deseja realmente excluir a comanda "${c.identificador}"?\n\nEssa ação não poderá ser desfeita.`,
+    );
+
+    if (!confirmar) return;
+
+    setErro("");
+    setExcluindo(c.id);
+
+    try {
+      await api(`/comandas/${c.id}`, {
+        metodo: "DELETE",
+      });
+
+      setLista((atual) => atual.filter((item) => item.id !== c.id));
+    } catch (e) {
+      setErro(e.message);
+    } finally {
+      setExcluindo(null);
+    }
+  }
+
   const visiveis = lista.filter(
     (c) => filtro === "Todas" || c.tipo === filtro.toUpperCase(),
   );
@@ -126,9 +154,7 @@ export default function Comandas({
     Number(c.falta_centavos ?? Math.max(0, valorDevido(c) - valorPago(c)));
 
   const totalAberto = lista.reduce((soma, c) => soma + valorDevido(c), 0);
-
   const totalPago = lista.reduce((soma, c) => soma + valorPago(c), 0);
-
   const faltaReceber = lista.reduce((soma, c) => soma + valorFalta(c), 0);
 
   const [rotuloCampo, exemplo] = CAMPO[tipo];
@@ -188,7 +214,7 @@ export default function Comandas({
           ))}
         </div>
 
-        {!novo && <Aviso>{erro}</Aviso>}
+        <Aviso>{erro}</Aviso>
 
         <section className="flex flex-col gap-3">
           {visiveis.length === 0 ? (
@@ -209,47 +235,68 @@ export default function Comandas({
               const pago = valorPago(c);
               const desconto = Number(c.desconto_centavos ?? 0);
 
-              return (
-                <button
-                  key={c.id}
-                  type="button"
-                  onClick={() => aoAbrir(c.id)}
-                  className="w-full rounded-2xl border border-[#B5A899] bg-[#E9E0D5] p-4 text-left text-[#38332F] shadow-sm transition-all hover:border-[#A66C48] hover:bg-[#DFD2C4] active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C1845C]"
-                >
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0">
-                      <p className="truncate text-lg font-bold">
-                        {c.identificador}
-                      </p>
+              const vazia = Number(c.itens ?? 0) === 0 && !c.possui_pagamentos;
 
-                      <p className="mt-0.5 text-sm text-[#665D54]">
-                        {ROTULOS[c.tipo]} · {c.itens}{" "}
-                        {c.itens === 1 ? "item" : "itens"} · {c.aberta_por}
+              return (
+                <div
+                  key={c.id}
+                  className="overflow-hidden rounded-2xl border border-[#B5A899] bg-[#E9E0D5] shadow-sm"
+                >
+                  <button
+                    type="button"
+                    onClick={() => aoAbrir(c.id)}
+                    className="w-full p-4 text-left text-[#38332F] transition-colors hover:bg-[#DFD2C4] focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-[#C1845C]"
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="truncate text-lg font-bold">
+                          {c.identificador}
+                        </p>
+
+                        <p className="mt-0.5 text-sm text-[#665D54]">
+                          {ROTULOS[c.tipo]} · {c.itens}{" "}
+                          {c.itens === 1 ? "item" : "itens"} · {c.aberta_por}
+                        </p>
+                      </div>
+
+                      <p className="shrink-0 text-lg font-bold text-[#38332F]">
+                        {reais(valorDevido(c))}
                       </p>
                     </div>
 
-                    <p className="shrink-0 text-lg font-bold text-[#38332F]">
-                      {reais(valorDevido(c))}
-                    </p>
-                  </div>
+                    <div className="mt-3 flex items-center justify-between gap-2 border-t border-[#B5A899] pt-3 text-sm">
+                      <span className="text-[#665D54]">
+                        {pago > 0 ? `Pago ${reais(pago)}` : "Nada pago"}
+                        {desconto > 0 && ` · desconto ${reais(desconto)}`}
+                      </span>
 
-                  <div className="mt-3 flex items-center justify-between gap-2 border-t border-[#B5A899] pt-3 text-sm">
-                    <span className="text-[#665D54]">
-                      {pago > 0 ? `Pago ${reais(pago)}` : "Nada pago"}
-                      {desconto > 0 && ` · desconto ${reais(desconto)}`}
-                    </span>
+                      <strong
+                        className={
+                          falta > 0
+                            ? "shrink-0 text-[#A34F43]"
+                            : "shrink-0 text-[#657B55]"
+                        }
+                      >
+                        {falta > 0 ? `Falta ${reais(falta)}` : "Quitada"}
+                      </strong>
+                    </div>
+                  </button>
 
-                    <strong
-                      className={
-                        falta > 0
-                          ? "shrink-0 text-[#A34F43]"
-                          : "shrink-0 text-[#657B55]"
-                      }
-                    >
-                      {falta > 0 ? `Falta ${reais(falta)}` : "Quitada"}
-                    </strong>
-                  </div>
-                </button>
+                  {administrador && vazia && (
+                    <div className="flex justify-end border-t border-[#B5A899] px-3 py-2">
+                      <button
+                        type="button"
+                        disabled={excluindo !== null}
+                        onClick={() => excluir(c)}
+                        className="rounded-lg px-3 py-2 text-sm font-semibold text-[#A34F43] transition-colors hover:bg-[#F1DFDA] disabled:opacity-50"
+                      >
+                        {excluindo === c.id
+                          ? "Excluindo..."
+                          : "Excluir comanda"}
+                      </button>
+                    </div>
+                  )}
+                </div>
               );
             })
           )}

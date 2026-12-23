@@ -1,3 +1,4 @@
+
 import { pool } from "../db.js";
 import { registrarAtividade } from "../auditoria.js";
 
@@ -58,24 +59,20 @@ const corpoCancelar = {
 
 function notificarComanda(app, usuario, comandaId, tipo) {
   app.io
-    ?.to(`estabelecimento:${usuario.estabelecimento_id}`)
+    ?.to(\`estabelecimento:\${usuario.estabelecimento_id}\`)
     .emit("comandas:atualizar", {
       tipo,
       comanda_id: Number(comandaId),
     });
 }
 
-// Executa uma operação e seu histórico na mesma transação.
 async function transacao(fn) {
   const client = await pool.connect();
 
   try {
     await client.query("begin");
-
     const resultado = await fn(client);
-
     await client.query("commit");
-
     return resultado;
   } catch (erro) {
     await client.query("rollback");
@@ -99,10 +96,10 @@ export default async function comandasRotas(app) {
       try {
         const comanda = await transacao(async (client) => {
           const { rows } = await client.query(
-            `insert into comandas
+            \`insert into comandas
                (estabelecimento_id, identificador, tipo, aberta_por)
              values ($1, $2, $3, $4)
-             returning id, identificador, tipo, status, aberta_em`,
+             returning id, identificador, tipo, status, aberta_em\`,
             [u.estabelecimento_id, identificador.trim(), tipo, u.id],
           );
 
@@ -110,7 +107,7 @@ export default async function comandasRotas(app) {
 
           await registrarAtividade(client, u, {
             acao: "COMANDA_ABERTA",
-            descricao: `Abriu a comanda ${criada.identificador}`,
+            descricao: \`Abriu a comanda \${criada.identificador}\`,
             entidade: "COMANDA",
             entidadeId: criada.id,
             dados: {
@@ -123,7 +120,6 @@ export default async function comandasRotas(app) {
         });
 
         notificarComanda(app, u, comanda.id, "ABERTURA");
-
         return reply.code(201).send(comanda);
       } catch (erro) {
         if (erro.code === "23505") {
@@ -140,7 +136,7 @@ export default async function comandasRotas(app) {
   // Listar comandas abertas
   app.get("/comandas", protegida, async (req) => {
     const { rows } = await pool.query(
-      `select
+      \`select
          c.id,
          c.identificador,
          c.tipo,
@@ -150,6 +146,7 @@ export default async function comandasRotas(app) {
          coalesce(i.total_centavos, 0)::int as total_centavos,
          coalesce(c.desconto_centavos, 0)::int as desconto_centavos,
          coalesce(p.pago_centavos, 0)::int as pago_centavos,
+         coalesce(p.possui_pagamentos, false) as possui_pagamentos,
          greatest(
            0,
            coalesce(i.total_centavos, 0) -
@@ -179,7 +176,8 @@ export default async function comandasRotas(app) {
        ) i on true
        left join lateral (
          select
-           coalesce(sum(valor_centavos), 0)::int as pago_centavos
+           coalesce(sum(valor_centavos), 0)::int as pago_centavos,
+           count(*) > 0 as possui_pagamentos
          from pagamentos
          where estabelecimento_id = c.estabelecimento_id
            and comanda_id = c.id
@@ -187,7 +185,7 @@ export default async function comandasRotas(app) {
        ) p on true
        where c.estabelecimento_id = $1
          and c.status = 'ABERTA'
-       order by c.aberta_em`,
+       order by c.aberta_em\`,
       [req.usuario.estabelecimento_id],
     );
 
@@ -204,11 +202,11 @@ export default async function comandasRotas(app) {
       const {
         rows: [comanda],
       } = await pool.query(
-        `select id, identificador, tipo, status, aberta_em,
+        \`select id, identificador, tipo, status, aberta_em,
                 desconto_centavos
          from comandas
          where id = $1
-           and estabelecimento_id = $2`,
+           and estabelecimento_id = $2\`,
         [req.params.id, estabelecimento_id],
       );
 
@@ -219,7 +217,7 @@ export default async function comandasRotas(app) {
       }
 
       const { rows: itens } = await pool.query(
-        `select i.id, i.produto_id, p.nome, i.quantidade,
+        \`select i.id, i.produto_id, p.nome, i.quantidade,
                 i.preco_unitario_centavos, i.observacao,
                 i.status, i.motivo_cancelamento,
                 i.lancado_por as lancado_por_id,
@@ -234,7 +232,7 @@ export default async function comandasRotas(app) {
           and u.id = i.lancado_por
          where i.estabelecimento_id = $1
            and i.comanda_id = $2
-         order by i.lancado_em, i.id`,
+         order by i.lancado_em, i.id\`,
         [estabelecimento_id, comanda.id],
       );
 
@@ -247,13 +245,13 @@ export default async function comandasRotas(app) {
         );
 
       const { rows: pagamentos } = await pool.query(
-        `select id, metodo, valor_centavos,
+        \`select id, metodo, valor_centavos,
                 troco_centavos, registrado_em
          from pagamentos
          where estabelecimento_id = $1
            and comanda_id = $2
            and estornado_em is null
-         order by registrado_em, id`,
+         order by registrado_em, id\`,
         [estabelecimento_id, comanda.id],
       );
 
@@ -263,9 +261,7 @@ export default async function comandasRotas(app) {
       );
 
       const desconto_centavos = Number(comanda.desconto_centavos ?? 0);
-
       const a_pagar_centavos = Math.max(0, total_centavos - desconto_centavos);
-
       const falta_centavos = Math.max(0, a_pagar_centavos - pago_centavos);
 
       return {
@@ -290,48 +286,43 @@ export default async function comandasRotas(app) {
       const u = req.usuario;
 
       const item = await transacao(async (client) => {
-        // Bloqueia a comanda para evitar alterações simultâneas.
         const { rows: comandas } = await client.query(
-          `select id, identificador
+          \`select id, identificador
            from comandas
            where id = $1
              and estabelecimento_id = $2
              and status = 'ABERTA'
-           for update`,
+           for update\`,
           [req.params.id, u.estabelecimento_id],
         );
 
-        if (comandas.length === 0) {
-          return null;
-        }
+        if (comandas.length === 0) return null;
 
         const comanda = comandas[0];
 
         const { rows: produtos } = await client.query(
-          `select id, nome, preco_centavos
+          \`select id, nome, preco_centavos
            from produtos
            where id = $1
              and estabelecimento_id = $2
              and ativo
-             and disponivel`,
+             and disponivel\`,
           [produto_id, u.estabelecimento_id],
         );
 
-        if (produtos.length === 0) {
-          return null;
-        }
+        if (produtos.length === 0) return null;
 
         const produto = produtos[0];
 
         const { rows } = await client.query(
-          `insert into itens_comanda
+          \`insert into itens_comanda
              (estabelecimento_id, comanda_id, produto_id,
               quantidade, preco_unitario_centavos,
               observacao, lancado_por)
            values ($1, $2, $3, $4, $5, $6, $7)
            returning id, produto_id, quantidade,
                      preco_unitario_centavos,
-                     observacao, lancado_em`,
+                     observacao, lancado_em\`,
           [
             u.estabelecimento_id,
             comanda.id,
@@ -347,7 +338,7 @@ export default async function comandasRotas(app) {
 
         await registrarAtividade(client, u, {
           acao: "ITEM_ADICIONADO",
-          descricao: `Adicionou ${quantidade}x ${produto.nome} à comanda ${comanda.identificador}`,
+          descricao: \`Adicionou \${quantidade}x \${produto.nome} à comanda \${comanda.identificador}\`,
           entidade: "ITEM_COMANDA",
           entidadeId: criado.id,
           dados: {
@@ -371,7 +362,6 @@ export default async function comandasRotas(app) {
       }
 
       notificarComanda(app, u, req.params.id, "ITEM_ADICIONADO");
-
       return reply.code(201).send(item);
     },
   );
@@ -390,23 +380,20 @@ export default async function comandasRotas(app) {
       const u = req.usuario;
 
       const item = await transacao(async (client) => {
-        // Bloqueia a comanda durante o cancelamento.
         const { rows: comandas } = await client.query(
-          `select id, identificador, desconto_centavos
+          \`select id, identificador, desconto_centavos
            from comandas
            where id = $1
              and estabelecimento_id = $2
              and status = 'ABERTA'
-           for update`,
+           for update\`,
           [req.params.id, u.estabelecimento_id],
         );
 
-        if (comandas.length === 0) {
-          return null;
-        }
+        if (comandas.length === 0) return null;
 
         const { rows } = await client.query(
-          `update itens_comanda i
+          \`update itens_comanda i
            set status = 'CANCELADO',
                cancelado_por = $4,
                cancelado_em = now(),
@@ -438,7 +425,7 @@ export default async function comandasRotas(app) {
                  and x.id <> i.id
              ) - coalesce(c.desconto_centavos, 0)
            returning i.id, i.produto_id, i.quantidade,
-                     i.preco_unitario_centavos, i.motivo_cancelamento`,
+                     i.preco_unitario_centavos, i.motivo_cancelamento\`,
           [
             req.params.id,
             req.params.itemId,
@@ -449,27 +436,25 @@ export default async function comandasRotas(app) {
           ],
         );
 
-        if (rows.length === 0) {
-          return null;
-        }
+        if (rows.length === 0) return null;
 
         const cancelado = rows[0];
         const comanda = comandas[0];
 
         const { rows: produtos } = await client.query(
-          `select nome
+          \`select nome
            from produtos
            where id = $1
-             and estabelecimento_id = $2`,
+             and estabelecimento_id = $2\`,
           [cancelado.produto_id, u.estabelecimento_id],
         );
 
         const produtoNome =
-          produtos[0]?.nome ?? `Produto #${cancelado.produto_id}`;
+          produtos[0]?.nome ?? \`Produto #\${cancelado.produto_id}\`;
 
         await registrarAtividade(client, u, {
           acao: "ITEM_CANCELADO",
-          descricao: `Cancelou ${cancelado.quantidade}x ${produtoNome} da comanda ${comanda.identificador}`,
+          descricao: \`Cancelou \${cancelado.quantidade}x \${produtoNome} da comanda \${comanda.identificador}\`,
           entidade: "ITEM_COMANDA",
           entidadeId: cancelado.id,
           dados: {
@@ -493,10 +478,10 @@ export default async function comandasRotas(app) {
       }
 
       notificarComanda(app, u, req.params.id, "ITEM_CANCELADO");
-
       return { ok: true };
     },
   );
+
   // Excluir comanda vazia — somente ADMIN
   app.delete(
     "/comandas/:id",
@@ -512,12 +497,12 @@ export default async function comandasRotas(app) {
 
       const resultado = await transacao(async (client) => {
         const { rows } = await client.query(
-          `select id, identificador, tipo
+          \`select id, identificador, tipo
            from comandas
            where id = $1
              and estabelecimento_id = $2
              and status = 'ABERTA'
-           for update`,
+           for update\`,
           [req.params.id, u.estabelecimento_id],
         );
 
@@ -528,23 +513,24 @@ export default async function comandasRotas(app) {
         const comanda = rows[0];
 
         const { rows: itens } = await client.query(
-          `select exists (
-     select 1
-     from itens_comanda
-     where estabelecimento_id = $1
-       and comanda_id = $2
-       and status = 'ATIVO'
-   ) as possui_itens`,
+          \`select exists (
+             select 1
+             from itens_comanda
+             where estabelecimento_id = $1
+               and comanda_id = $2
+               and status = 'ATIVO'
+           ) as possui_itens\`,
           [u.estabelecimento_id, comanda.id],
         );
 
         const { rows: pagamentos } = await client.query(
-          `select exists (
+          \`select exists (
              select 1
              from pagamentos
              where estabelecimento_id = $1
                and comanda_id = $2
-           ) as possui_pagamentos`,
+               and estornado_em is null
+           ) as possui_pagamentos\`,
           [u.estabelecimento_id, comanda.id],
         );
 
@@ -556,7 +542,7 @@ export default async function comandasRotas(app) {
 
         await registrarAtividade(client, u, {
           acao: "COMANDA_EXCLUIDA",
-          descricao: `Excluiu a comanda ${comanda.identificador}`,
+          descricao: \`Excluiu a comanda \${comanda.identificador}\`,
           entidade: "COMANDA",
           entidadeId: comanda.id,
           dados: {
@@ -566,9 +552,9 @@ export default async function comandasRotas(app) {
         });
 
         await client.query(
-          `delete from comandas
+          \`delete from comandas
            where id = $1
-             and estabelecimento_id = $2`,
+             and estabelecimento_id = $2\`,
           [comanda.id, u.estabelecimento_id],
         );
 
@@ -584,8 +570,8 @@ export default async function comandasRotas(app) {
       }
 
       notificarComanda(app, u, resultado.id, "EXCLUSAO");
-
       return { ok: true };
     },
   );
 }
+
