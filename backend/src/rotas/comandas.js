@@ -150,6 +150,7 @@ export default async function comandasRotas(app) {
          coalesce(i.total_centavos, 0)::int as total_centavos,
          coalesce(c.desconto_centavos, 0)::int as desconto_centavos,
          coalesce(p.pago_centavos, 0)::int as pago_centavos,
+         coalesce(p.possui_pagamentos, false) as possui_pagamentos,
          greatest(
            0,
            coalesce(i.total_centavos, 0) -
@@ -179,7 +180,8 @@ export default async function comandasRotas(app) {
        ) i on true
        left join lateral (
          select
-           coalesce(sum(valor_centavos), 0)::int as pago_centavos
+           coalesce(sum(valor_centavos), 0)::int as pago_centavos,
+           count(*) > 0 as possui_pagamentos
          from pagamentos
          where estabelecimento_id = c.estabelecimento_id
            and comanda_id = c.id
@@ -290,7 +292,6 @@ export default async function comandasRotas(app) {
       const u = req.usuario;
 
       const item = await transacao(async (client) => {
-        // Bloqueia a comanda para evitar alterações simultâneas.
         const { rows: comandas } = await client.query(
           `select id, identificador
            from comandas
@@ -390,7 +391,6 @@ export default async function comandasRotas(app) {
       const u = req.usuario;
 
       const item = await transacao(async (client) => {
-        // Bloqueia a comanda durante o cancelamento.
         const { rows: comandas } = await client.query(
           `select id, identificador, desconto_centavos
            from comandas
@@ -497,6 +497,7 @@ export default async function comandasRotas(app) {
       return { ok: true };
     },
   );
+
   // Excluir comanda vazia — somente ADMIN
   app.delete(
     "/comandas/:id",
@@ -529,12 +530,12 @@ export default async function comandasRotas(app) {
 
         const { rows: itens } = await client.query(
           `select exists (
-     select 1
-     from itens_comanda
-     where estabelecimento_id = $1
-       and comanda_id = $2
-       and status = 'ATIVO'
-   ) as possui_itens`,
+             select 1
+             from itens_comanda
+             where estabelecimento_id = $1
+               and comanda_id = $2
+               and status = 'ATIVO'
+           ) as possui_itens`,
           [u.estabelecimento_id, comanda.id],
         );
 
@@ -550,7 +551,7 @@ export default async function comandasRotas(app) {
 
         if (itens[0].possui_itens || pagamentos[0].possui_pagamentos) {
           return {
-            erro: "não é possível excluir uma comanda que possui itens ou pagamentos",
+            erro: "não é possível excluir uma comanda que possui itens ativos ou pagamentos",
           };
         }
 
@@ -564,6 +565,15 @@ export default async function comandasRotas(app) {
             identificador: comanda.identificador,
           },
         });
+
+        // Remove os itens cancelados antes de excluir a comanda.
+        await client.query(
+          `delete from itens_comanda
+           where estabelecimento_id = $1
+             and comanda_id = $2
+             and status = 'CANCELADO'`,
+          [u.estabelecimento_id, comanda.id],
+        );
 
         await client.query(
           `delete from comandas
