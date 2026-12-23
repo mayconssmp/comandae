@@ -1,9 +1,9 @@
-import pg from 'pg';
+import pg from "pg";
 
 const { Client } = pg;
 
 if (!process.env.DATABASE_URL) {
-  console.error('DATABASE_URL não encontrada. Rode com: node --env-file=.env teste-conexao.js');
+  console.error("DATABASE_URL não encontrada.");
   process.exit(1);
 }
 
@@ -13,11 +13,19 @@ const client = new Client({
 
 try {
   await client.connect();
-  const resultado = await client.query('select version()');
-  console.log('Conectado com sucesso!');
-  console.log(resultado.rows[0].version);
+
+  const { rows } = await client.query(`
+    SELECT
+      current_user AS usuario,
+      r.rolsuper AS superusuario,
+      r.rolbypassrls AS ignora_rls
+    FROM pg_roles r
+    WHERE r.rolname = current_user;
+  `);
+
+  console.table(rows);
 } catch (erro) {
-  console.error('Falha na conexão:', erro.message);
+  console.error("Falha na conexão:", erro.message);
   process.exitCode = 1;
 } finally {
   await client.end().catch(() => {});

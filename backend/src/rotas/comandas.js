@@ -497,4 +497,94 @@ export default async function comandasRotas(app) {
       return { ok: true };
     },
   );
+  // Excluir comanda vazia — somente ADMIN
+  app.delete(
+    "/comandas/:id",
+    { ...protegida, schema: { params: paramsId } },
+    async (req, reply) => {
+      const u = req.usuario;
+
+      if (u.nivel_acesso !== "ADMIN") {
+        return reply.code(403).send({
+          erro: "somente administradores podem excluir comandas",
+        });
+      }
+
+      const resultado = await transacao(async (client) => {
+        const { rows } = await client.query(
+          `select id, identificador, tipo
+           from comandas
+           where id = $1
+             and estabelecimento_id = $2
+             and status = 'ABERTA'
+           for update`,
+          [req.params.id, u.estabelecimento_id],
+        );
+
+        if (rows.length === 0) {
+          return { erro: "comanda não encontrada" };
+        }
+
+        const comanda = rows[0];
+
+        const { rows: itens } = await client.query(
+          `select exists (
+             select 1
+             from itens_comanda
+             where estabelecimento_id = $1
+               and comanda_id = $2
+           ) as possui_itens`,
+          [u.estabelecimento_id, comanda.id],
+        );
+
+        const { rows: pagamentos } = await client.query(
+          `select exists (
+             select 1
+             from pagamentos
+             where estabelecimento_id = $1
+               and comanda_id = $2
+           ) as possui_pagamentos`,
+          [u.estabelecimento_id, comanda.id],
+        );
+
+        if (itens[0].possui_itens || pagamentos[0].possui_pagamentos) {
+          return {
+            erro: "não é possível excluir uma comanda que possui itens ou pagamentos",
+          };
+        }
+
+        await registrarAtividade(client, u, {
+          acao: "COMANDA_EXCLUIDA",
+          descricao: `Excluiu a comanda ${comanda.identificador}`,
+          entidade: "COMANDA",
+          entidadeId: comanda.id,
+          dados: {
+            tipo: comanda.tipo,
+            identificador: comanda.identificador,
+          },
+        });
+
+        await client.query(
+          `delete from comandas
+           where id = $1
+             and estabelecimento_id = $2`,
+          [comanda.id, u.estabelecimento_id],
+        );
+
+        return { ok: true, id: comanda.id };
+      });
+
+      if (resultado.erro) {
+        const status = resultado.erro === "comanda não encontrada" ? 404 : 409;
+
+        return reply.code(status).send({
+          erro: resultado.erro,
+        });
+      }
+
+      notificarComanda(app, u, resultado.id, "EXCLUSAO");
+
+      return { ok: true };
+    },
+  );
 }
