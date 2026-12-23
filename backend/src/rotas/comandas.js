@@ -529,11 +529,12 @@ export default async function comandasRotas(app) {
 
         const { rows: itens } = await client.query(
           `select exists (
-             select 1
-             from itens_comanda
-             where estabelecimento_id = $1
-               and comanda_id = $2
-           ) as possui_itens`,
+     select 1
+     from itens_comanda
+     where estabelecimento_id = $1
+       and comanda_id = $2
+       and status = 'ATIVO'
+   ) as possui_itens`,
           [u.estabelecimento_id, comanda.id],
         );
 
